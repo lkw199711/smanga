@@ -14,6 +14,27 @@
         这里填写的是 Smanga 服务端或 Docker 容器内可见的目录，不是当前浏览器所在电脑的目录。
       </div>
 
+      <section class="dmt-recent" aria-label="最近使用的迁移路径">
+        <h2>最近使用的迁移路径</h2>
+        <p v-if="recentLoading" role="status">正在加载…</p>
+        <p v-else-if="recentError" role="status">
+          无法加载最近使用的路径。<button type="button" class="dmt-link" @click="loadRecentPaths">重试</button>
+        </p>
+        <ul v-else-if="recentPaths.length" class="dmt-recent-list">
+          <li v-for="entry in recentPaths" :key="JSON.stringify([entry.sourcePath, entry.targetPath])">
+            <div class="dmt-recent-paths">
+              <span>源目录 <code>{{ entry.sourcePath }}</code></span>
+              <span>目标目录 <code>{{ entry.targetPath }}</code></span>
+            </div>
+            <button type="button" class="dmt-link" :disabled="busy"
+              :aria-label="`回填路径，从 ${entry.sourcePath} 到 ${entry.targetPath}`" @click="fillRecentPaths(entry)">
+              回填路径
+            </button>
+          </li>
+        </ul>
+        <p v-else>提交迁移任务后，会自动记住这组路径。</p>
+      </section>
+
       <div class="dmt-field">
         <label for="migration-source">源目录</label>
         <div class="dmt-path-row">
@@ -108,13 +129,17 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import systemToolsApi, { type DirectoryMigrationCheck } from '@/api/system-tools'
+import systemToolsApi, { type DirectoryMigrationCheck, type RecentDirectoryMigration } from '@/api/system-tools'
 import storageRootApi from '@/api/storage-root'
 import type { StorageRoot } from '@/type/storage-root'
 import { themeState } from '@/themes/store'
 
 const router = useRouter()
 const storageRoots = ref<StorageRoot[]>([])
+const recentPaths = ref<RecentDirectoryMigration[]>([])
+const recentLoading = ref(false)
+const recentError = ref(false)
+let recentLoadVersion = 0
 const checking = ref(false)
 const submitting = ref(false)
 const creatingTarget = ref(false)
@@ -140,6 +165,27 @@ function validate() {
 function clearCheck() {
   checkResult.value = null
   formError.value = ''
+}
+
+async function loadRecentPaths() {
+  const version = ++recentLoadVersion
+  recentLoading.value = true
+  recentError.value = false
+  try {
+    const paths = await systemToolsApi.recentDirectoryMigrations()
+    if (version === recentLoadVersion) recentPaths.value = paths
+  } catch {
+    if (version === recentLoadVersion) recentError.value = true
+  } finally {
+    if (version === recentLoadVersion) recentLoading.value = false
+  }
+}
+
+function fillRecentPaths({ sourcePath, targetPath }: RecentDirectoryMigration) {
+  if (busy.value) return
+  Object.assign(form, { sourcePath, targetPath, mirrorDelete: false, deleteSource: false })
+  clearCheck()
+  targetResult.value = null
 }
 
 function selectRoot(field: 'sourcePath' | 'targetPath', event: Event) {
@@ -206,6 +252,14 @@ async function submit() {
     const result = await systemToolsApi.createDirectoryMigration(input)
     checkResult.value = result.check
     ElMessage.success(`迁移任务已加入队列（任务 ${result.jobId}）`)
+    if (result.recentPaths) {
+      recentLoadVersion++
+      recentPaths.value = result.recentPaths
+      recentLoading.value = false
+      recentError.value = false
+    } else if (result.recentPaths === null) {
+      ElMessage.warning('迁移任务已提交，本次路径未能保存到最近使用。')
+    }
   } catch (error: any) {
     const serverCheck = error?.response?.data?.data
     if (serverCheck) checkResult.value = serverCheck
@@ -216,6 +270,7 @@ async function submit() {
 }
 
 onMounted(async () => {
+  void loadRecentPaths()
   try {
     const response = await storageRootApi.list(1, 100)
     storageRoots.value = (response.list || []).filter((root) => root.enabled)
@@ -234,6 +289,14 @@ onMounted(async () => {
 .dmt-link { flex: 0 0 auto; padding: .75rem 1.2rem; border: 1px solid #dbeafe; border-radius: .8rem; background: #eff6ff; color: #2563eb; cursor: pointer; font: inherit; }
 .dmt-card { padding: 2rem; border: 1px solid #e5e7eb; border-radius: 1.3rem; background: white; box-shadow: 0 1px 4px rgba(15,23,42,.05); }
 .dmt-note { margin-bottom: 1.8rem; padding: 1rem 1.2rem; border: 1px solid #bfdbfe; border-radius: .8rem; background: #eff6ff; color: #1e40af; font-size: 1.15rem; line-height: 1.55; }
+.dmt-recent { margin-bottom: 1.8rem; }
+.dmt-recent h2 { margin: 0 0 .65rem; font-size: 1.3rem; }
+.dmt-recent p { margin: 0; color: #6b7280; font-size: 1.15rem; }
+.dmt-recent-list { max-height: 17rem; overflow: auto; list-style: none; padding: 0; margin: 0; border: 1px solid #e5e7eb; border-radius: .8rem; }
+.dmt-recent-list li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .65rem .8rem; }
+.dmt-recent-list li + li { border-top: 1px solid #e5e7eb; }
+.dmt-recent-paths { display: grid; gap: .25rem; min-width: 0; font-size: 1.15rem; overflow-wrap: anywhere; }
+.dmt-recent .dmt-link:disabled { opacity: .55; cursor: not-allowed; }
 .dmt-field { display: grid; gap: .55rem; }
 .dmt-field label { font-size: 1.3rem; font-weight: 700; }
 .dmt-field small,.dmt-mirror small { color: #6b7280; font-size: 1.05rem; line-height: 1.5; }

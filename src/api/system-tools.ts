@@ -7,6 +7,12 @@ export type DirectoryMigrationCheck = {
   target: { available: boolean; path: string; resolvedPath?: string; message: string }
 }
 
+export type RecentDirectoryMigration = {
+  sourcePath: string
+  targetPath: string
+  lastUsedAt: string
+}
+
 type DirectoryMigrationInput = {
   sourcePath: string
   targetPath: string
@@ -15,6 +21,11 @@ type DirectoryMigrationInput = {
 }
 
 const systemToolsApi = {
+  async recentDirectoryMigrations() {
+    const response = await ajax.get('system-tools/directory-migration/recent')
+    return response.data.data as RecentDirectoryMigration[]
+  },
+
   async checkDirectoryMigration(input: DirectoryMigrationInput) {
     const response = await ajax.post('system-tools/directory-migration/check', input)
     return response.data.data as DirectoryMigrationCheck
@@ -27,7 +38,11 @@ const systemToolsApi = {
 
   async createDirectoryMigration(input: DirectoryMigrationInput) {
     const response = await ajax.post('system-tools/directory-migration', input)
-    return response.data.data as { jobId: string; check: DirectoryMigrationCheck }
+    return response.data.data as {
+      jobId: string
+      check: DirectoryMigrationCheck
+      recentPaths?: RecentDirectoryMigration[] | null
+    }
   },
 }
 
