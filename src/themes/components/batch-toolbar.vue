@@ -13,7 +13,9 @@
       <span v-if="marquee.armed.value" class="batch-toolbar-hint">拖动切换范围内的选中状态</span>
     </div>
     <div v-if="batch.active.value" class="batch-toolbar-inline">
-      <button v-if="canEditTags" type="button" :disabled="actionsDisabled" @click="openTags">批量修改标签</button>
+      <button v-if="isManga" type="button" :disabled="actionsDisabled" @click="openTags">批量修改标签</button>
+      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
+      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
       <button type="button" class="batch-toolbar-danger" :disabled="actionsDisabled" @click="openDelete">{{ deleteLabel }}</button>
     </div>
     <button type="button" :disabled="batch.locked.value || (!batch.active.value && disabled)" @click="toggleMode">{{ batch.active.value ? '退出多选' : '多选' }}</button>
@@ -25,12 +27,14 @@
       <button type="button" class="batch-toolbar-marquee" :disabled="batch.locked.value || disabled || !rows.length" :aria-pressed="marquee.armed.value"
         :title="marquee.armed.value ? '退出框选，恢复滑动' : '在页面中拖出矩形，切换范围内项目的选中状态'"
         @click="marquee.toggle()">{{ marquee.armed.value ? '退出框选' : '框选' }}</button>
-      <button v-if="canEditTags" type="button" :disabled="actionsDisabled" @click="openTags">修改标签</button>
+      <button v-if="isManga" type="button" :disabled="actionsDisabled" @click="openTags">修改标签</button>
+      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
+      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
       <button type="button" class="batch-toolbar-danger" :disabled="actionsDisabled" @click="openDelete">{{ isLibraryItem ? '删除' : deleteLabel }}</button>
     </div>
   </Teleport>
 
-  <BatchTagDialog v-if="canEditTags" v-model="tagOpen" target="manga" :ids="ids" @applied="onTagsApplied" />
+  <BatchTagDialog v-if="isManga" v-model="tagOpen" target="manga" :ids="ids" @applied="onTagsApplied" />
   <el-dialog v-model="deleteOpen" :title="deleteLabel" width="min(48rem, 92vw)" append-to-body
     :close-on-click-modal="false" :close-on-press-escape="!submitting" :show-close="!submitting">
     <p v-if="isLibraryItem">
@@ -55,13 +59,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { deleteBatch } from '@/api/batch'
+import { deleteBatch, queueBatchMetadataRefresh } from '@/api/batch'
+import mangaApi from '@/api/manga'
 import { config } from '@/store'
 import { useSessionStore } from '@/store/session'
 import { batchError, batchRowId, refreshBatchList, type BatchKind, type BatchRow, type BatchSelection } from '@/themes/composables/use-batch-selection'
 import { useBatchMarquee } from '@/themes/composables/use-batch-marquee'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import BatchTagDialog from './batch-tag-dialog.vue'
+import { showThemeConfirm } from './theme-alert'
 
 const props = defineProps<{
   batch: BatchSelection
@@ -91,7 +97,7 @@ const labels = {
   media: ['批量停用', '个媒体库', '停用'],
 } as const
 const isLibraryItem = computed(() => props.kind === 'manga' || props.kind === 'chapter')
-const canEditTags = computed(() => props.kind === 'manga')
+const isManga = computed(() => props.kind === 'manga')
 const allowed = computed(() => !(isLibraryItem.value || props.kind === 'media') || session.isAdmin)
 const count = computed(() => props.batch.selected.size)
 const ids = computed(() => [...props.batch.selected.keys()])
@@ -106,6 +112,10 @@ const deleteOpen = ref(false)
 const deleteFile = ref(false)
 const physicalStep = ref(false)
 const submitting = ref(false)
+const metaProgress = ref<{ done: number; total: number }>()
+const refreshMetaLabel = computed(() => metaProgress.value
+  ? `刷新中 ${metaProgress.value.done}/${metaProgress.value.total}`
+  : '刷新元数据')
 let scopeVersion = 0
 
 function reset() {
@@ -145,6 +155,84 @@ function openDelete() {
 function onTagsApplied(appliedIds: number[]) {
   for (const id of appliedIds) props.batch.selected.delete(id)
   void refreshBatchList(props.refresh)
+}
+
+async function refreshMetadata() {
+  if (!isManga.value || !allowed.value || props.disabled || actionsDisabled.value) return
+  const version = scopeVersion
+  const entries = [...props.batch.selected.entries()]
+  let refreshed = 0
+  let firstFailure = ''
+  submitting.value = true
+  try {
+    if (!(await showThemeConfirm(`确定刷新选中的 ${entries.length} 部漫画的元数据吗？`))) return
+    if (version !== scopeVersion) return
+    metaProgress.value = { done: 0, total: entries.length }
+
+    for (const [id, row] of entries) {
+      try {
+        const response = await mangaApi.reload_meta(id, { silent: true })
+        if (response?.code !== 200) throw new Error(response?.message || '刷新失败')
+        if (version !== scopeVersion) return
+        props.batch.selected.delete(id)
+        refreshed++
+      } catch (error) {
+        if (version !== scopeVersion) return
+        if (!firstFailure) firstFailure = `${row.mangaName || `漫画 #${id}`}：${batchError(error, '刷新失败')}`
+      }
+      metaProgress.value.done++
+    }
+
+    if (refreshed) await refreshBatchList(props.refresh)
+    if (version !== scopeVersion) return
+    if (firstFailure) {
+      ElMessage({
+        type: refreshed ? 'warning' : 'error',
+        message: `成功 ${refreshed} 部，失败 ${entries.length - refreshed} 部。${firstFailure}`,
+      })
+    } else {
+      ElMessage.success(`已刷新 ${refreshed} 部漫画的元数据`)
+    }
+  } finally {
+    metaProgress.value = undefined
+    submitting.value = false
+  }
+}
+
+async function queueMetadataRefresh() {
+  if (!isManga.value || !allowed.value || props.disabled || actionsDisabled.value) return
+  const selectedIds = ids.value
+  if (selectedIds.length > 1000) {
+    ElMessage.warning('一次最多可提交 1000 部漫画，请减少选择数量。')
+    return
+  }
+
+  const version = scopeVersion
+  submitting.value = true
+  try {
+    const confirmed = await showThemeConfirm(
+      `将为选中的 ${selectedIds.length} 部漫画加入后台刷新任务。提交后可以离开页面，在任务管理查看排队和运行情况。`
+    )
+    if (!confirmed || version !== scopeVersion) return
+
+    const { queuedIds, alreadyQueuedIds, skippedIds } = await queueBatchMetadataRefresh(selectedIds)
+    if (version === scopeVersion) {
+      for (const id of [...queuedIds, ...alreadyQueuedIds]) props.batch.selected.delete(id)
+    }
+    const summary = [
+      queuedIds.length && `已提交 ${queuedIds.length} 部`,
+      alreadyQueuedIds.length && `${alreadyQueuedIds.length} 部已有刷新任务`,
+      skippedIds.length && `${skippedIds.length} 部已不存在或不可操作`,
+    ].filter(Boolean).join('，')
+    ElMessage({
+      type: skippedIds.length ? 'warning' : queuedIds.length ? 'success' : 'info',
+      message: queuedIds.length || alreadyQueuedIds.length ? `${summary}。可在任务管理查看。` : summary,
+    })
+  } catch (error) {
+    ElMessage.error(batchError(error, '后台刷新任务提交失败'))
+  } finally {
+    submitting.value = false
+  }
 }
 
 async function submitDelete() {

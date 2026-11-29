@@ -1,5 +1,13 @@
 import { ajax } from './index';
 
+export function supportsClearingWaitingJobs(response: {
+	canClearWaiting?: boolean;
+	list?: { canRemove?: boolean }[];
+}) {
+	// Older backends that expose canRemove already have a pending-only clear operation.
+	return response.canClearWaiting ?? (response.list?.some(job => job.canRemove === true) ?? false);
+}
+
 const jobsApi = {
 	async delete(jobId: number) {
 		const res = ajax.delete(`task/${jobId}`);

@@ -10,6 +10,14 @@ import { onMangaOperation } from '@/utils/cache'
 
 export type BatchTagOperation = 'add' | 'remove' | 'replace'
 
+export async function queueBatchMetadataRefresh(ids: number[]) {
+  const { data } = await ajax.post<{
+    code: number;
+    data: { queuedIds: number[]; alreadyQueuedIds: number[]; skippedIds: number[] };
+  }>('manga/batch/reload-meta', { ids }, { timeout: 60_000 })
+  return data.data
+}
+
 export async function updateBatchTags(
   target: 'manga' | 'chapter',
   ids: number[],

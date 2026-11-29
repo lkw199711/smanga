@@ -1,4 +1,5 @@
 import { ajax } from './index';
+import Axios from 'axios';
 import type { ResType } from '@/type/api';
 import type { mangaType } from '@/type/manga';
 import { onMangaOperation } from '@/utils/cache';
@@ -151,13 +152,14 @@ const mangaApi = {
 		return (await res).data;
 	},
 
-	async reload_meta(mangaId: number) {
-		const res = ajax.put(`manga/${mangaId}/reload-meta`, { mangaId });
-		
-		// 清除缓存
+	async reload_meta(mangaId: number, { silent = false } = {}) {
+		const { data } = await ajax.put(
+			`manga/${mangaId}/reload-meta`,
+			{ mangaId },
+			silent ? { timeout: 60_000, transformResponse: Axios.defaults.transformResponse } : undefined,
+		);
 		onMangaOperation();
-		
-		return (await res).data;
+		return data;
 	},
 
 	/**

@@ -6,7 +6,8 @@
         <button class="ta-btn-ghost" :disabled="clearing" @click="reload">🔄 刷新</button>
         <button class="ta-btn-ghost" :disabled="clearing" @click="toggleFailed">{{ failedOnly ? '查看队列' : '查看失败任务' }}</button>
         <button v-if="!failedOnly" class="ta-btn-danger" :disabled="clearing || selected.length === 0" @click="batchDelete">🗑 批量删除</button>
-        <button v-if="!failedOnly" class="ta-btn-danger" :disabled="clearing || !hasRemovableJobs" @click="clearJobs">
+        <button v-if="!failedOnly" class="ta-btn-danger" :disabled="clearing || !clearWaitingEnabled"
+          :title="clearWaitingEnabled ? undefined : t('jobsManage.clearUnavailable')" @click="clearJobs">
           {{ t('jobsManage.clear') }}
         </button>
       </div>
@@ -58,10 +59,10 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import i18n from '@/i18n'
 import { showThemeAlert, showThemeConfirm } from '@/themes/components/theme-alert'
-import jobsApi from '@/api/jobs'
+import jobsApi, { supportsClearingWaitingJobs } from '@/api/jobs'
 import ResponsiveTable from '@/themes/components/responsive-table.vue'
 import type { RtColumn } from '@/themes/components/responsive-table.vue'
 
@@ -76,7 +77,7 @@ const columns: RtColumn[] = [
 const allTasks = ref<any[]>([])
 const failedOnly = ref(false)
 const clearing = ref(false)
-const hasRemovableJobs = computed(() => allTasks.value.some((job) => job.canRemove === true))
+const clearWaitingEnabled = ref(false)
 const { t } = i18n.global
 const list = ref<any[]>([])
 const total = ref(0)
@@ -96,10 +97,11 @@ watch(page, () => loadPage())
 async function load() {
   try {
     const res = failedOnly.value ? await jobsApi.failed() : await jobsApi.get()
+    clearWaitingEnabled.value = supportsClearingWaitingJobs(res)
     allTasks.value = res.list || []
     total.value = res.count || allTasks.value.length
     loadPage()
-  } catch { allTasks.value = []; list.value = [] }
+  } catch { clearWaitingEnabled.value = false; allTasks.value = []; list.value = [] }
 }
 function reload() { page.value = 1; selected.value = []; return load() }
 
@@ -135,7 +137,7 @@ async function batchDelete() {
 }
 
 async function clearJobs() {
-  if (clearing.value || failedOnly.value || !hasRemovableJobs.value) return
+  if (clearing.value || failedOnly.value || !clearWaitingEnabled.value) return
   clearing.value = true
   try {
     if (!(await showThemeConfirm(t('jobsManage.clearConfirm')))) return

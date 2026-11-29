@@ -15,7 +15,8 @@
       <el-button
         v-if="!failedOnly"
         type="danger"
-        :disabled="loading || !hasRemovableJobs"
+        :disabled="loading || clearing || !clearWaitingEnabled"
+        :title="clearWaitingEnabled ? undefined : t('jobsManage.clearUnavailable')"
         :loading="clearing"
         @click="clear_jobs"
       >
@@ -81,8 +82,8 @@ export default {
 </script>
 <script setup lang="ts">
 import {Delete, Edit, Refresh} from '@element-plus/icons-vue';
-import {computed, onMounted, ref} from 'vue';
-import jobsApi from '@/api/jobs';
+import {onMounted, ref} from 'vue';
+import jobsApi, {supportsClearingWaitingJobs} from '@/api/jobs';
 import tablePager from '@/components/table-pager.vue';
 import i18n from '@/i18n';
 import ClipboardJS from 'clipboard';
@@ -101,7 +102,7 @@ let loading = ref(false);
 let selectedRows = ref<any[]>([]);
 const failedOnly = ref(false);
 const clearing = ref(false);
-const hasRemovableJobs = computed(() => tasks.value.some(can_remove));
+const clearWaitingEnabled = ref(false);
 
 onMounted(() => {
   browse.manageListPage = 1;
@@ -178,7 +179,7 @@ async function batch_delete_job() {
 }
 
 async function clear_jobs() {
-  if (clearing.value || loading.value || !hasRemovableJobs.value) return;
+  if (clearing.value || loading.value || failedOnly.value || !clearWaitingEnabled.value) return;
   clearing.value = true;
   try {
     try {
@@ -204,8 +205,10 @@ async function clear_jobs() {
  */
 async function reload_table() {
   loading.value = true;
+  clearWaitingEnabled.value = false;
   try {
     const tasksResponse = failedOnly.value ? await jobsApi.failed() : await jobsApi.get();
+    clearWaitingEnabled.value = supportsClearingWaitingJobs(tasksResponse);
     tasks.value = tasksResponse.list;
     count.value = tasksResponse.count;
     selectedRows.value = [];

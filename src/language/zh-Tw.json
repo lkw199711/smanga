@@ -333,6 +333,7 @@
     "details": "任務詳情",
     "clear": "清空任務",
     "clearConfirm": "確定清空所有可移除的待執行任務嗎？正在執行的任務、受保護的任務和失敗記錄會保留。",
+    "clearUnavailable": "目前無法確認後端支援只清空待執行任務，請重新整理清單或更新後端。",
     "clearError": "清空任務失敗",
     "deleteTitle": "刪除任務",
     "deleteConfirm": "確認刪除此任務嗎?",

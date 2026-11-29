@@ -340,6 +340,7 @@
     "details": "details",
     "clear": "Clear tasks",
     "clearConfirm": "Clear all removable pending tasks? Running tasks, protected tasks, and failure records will be kept.",
+    "clearUnavailable": "Pending-only clearing could not be confirmed. Refresh the list or update the server.",
     "clearError": "Could not clear tasks",
     "deleteTitle": "delete job",
     "deleteConfirm": "Are you sure to delete this job?",
