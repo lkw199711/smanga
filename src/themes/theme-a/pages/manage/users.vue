@@ -219,7 +219,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.ta-manage-page { max-width: 110rem; }
 .ta-page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.2rem; }
 .ta-page-head h1 { font-size: 2rem; font-weight: 700; margin: 0; }
 .ta-page-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }

@@ -44,7 +44,7 @@
 
         <dl class="srm-details">
           <div><dt>类型</dt><dd>{{ providerLabel(root.providerKey) }}</dd></div>
-          <div><dt>当前路径</dt><dd class="srm-path" :title="root.rootPath">{{ root.rootPath }}</dd></div>
+          <div><dt>当前路径</dt><dd class="srm-path manage-path-text" :title="root.rootPath">{{ root.rootPath }}</dd></div>
           <div><dt>绑定路径</dt><dd>{{ root.pathCount || 0 }}</dd></div>
           <div><dt>最近检测</dt><dd>{{ root.lastCheckTime || '尚未检测' }}</dd></div>
         </dl>
@@ -399,7 +399,7 @@ onMounted(load)
 </script>
 
 <style scoped>
-.srm-root { max-width: 112rem; color: #1f2937; }
+.srm-root { max-width: var(--smanga-manage-max-width); color: #1f2937; }
 .srm-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.6rem; margin-bottom: 1.4rem; }
 .srm-head h1 { margin: 0 0 .5rem; font-size: 2.2rem; }
 .srm-head p { margin: 0; color: #6b7280; font-size: 1.3rem; }
@@ -432,7 +432,7 @@ onMounted(load)
 .srm-details div { display: grid; grid-template-columns: 7rem minmax(0,1fr); gap: .8rem; font-size: 1.2rem; }
 .srm-details dt { color: #9ca3af; }
 .srm-details dd { margin: 0; color: #374151; }
-.srm-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
+.srm-path { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .srm-description,.srm-check-message { margin: 0; font-size: 1.15rem; line-height: 1.5; color: #6b7280; }
 .srm-check-message { padding: .7rem .9rem; background: #f9fafb; border-radius: .6rem; }
 .srm-card-actions { display: flex; justify-content: flex-end; gap: 1rem; margin-top: auto; padding-top: .9rem; border-top: 1px solid #f3f4f6; }

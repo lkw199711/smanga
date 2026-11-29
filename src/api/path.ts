@@ -48,6 +48,9 @@ const pathApi = {
 
 		return (await res).data.data as ScanTriggerResult;
 	},
+	async reload_meta(pathId: number) {
+		await ajax.post(`path/${pathId}/reload-meta`);
+	},
 
 	async preview_path(pathForm: ScanPreviewInput): Promise<ScanPreviewResult> {
 		const http = await ajax.post('path/scan-preview', pathForm);

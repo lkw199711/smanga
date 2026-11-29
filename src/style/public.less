@@ -41,6 +41,7 @@
 }
 
 html {
+	--smanga-manage-max-width: 160rem;
 	font-size: 62.5%;
 	/* 阻止 iOS/Android 浏览器自动放大文本，避免 rem 布局在真机上被撑破 */
 	-webkit-text-size-adjust: 100%;
@@ -49,6 +50,17 @@ html {
 
 body {
 	font-size: 1.4rem;
+}
+
+.ta-manage-page {
+	max-width: var(--smanga-manage-max-width);
+}
+
+.manage-path-text {
+	display: block;
+	min-width: 0;
+	white-space: normal;
+	overflow-wrap: anywhere;
 }
 
 .note {

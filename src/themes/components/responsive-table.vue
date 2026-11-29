@@ -119,7 +119,6 @@ function getBadgeClass(_item: any, col: RtColumn): string {
 
 <style scoped>
 /* ===== 桌面端: 表格 ===== */
-.rt-root { max-width: 110rem; }
 .rt-table-wrap {
   background: #fff;
   border: 1px solid #eaeaea;
@@ -196,10 +195,6 @@ function getBadgeClass(_item: any, col: RtColumn): string {
 
 /* ===== 手机端: 卡片模式 ===== */
 @media (max-width: 76.8rem) {
-  .rt-root {
-    max-width: 100%;
-  }
-
   /* 隐藏表格表头，将行变为卡片 */
   .rt-table-wrap {
     border: none;

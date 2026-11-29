@@ -23,14 +23,22 @@
             <el-button size="small" type="success" @click="restore_record(scope.row.mediaId)">{{ $t('libraryCleanup.restore') }}</el-button>
             <el-button size="small" type="danger" @click="purge_record(scope.row)">{{ $t('libraryCleanup.purge') }}</el-button>
           </template>
-          <template v-else>
+          <div v-else class="media-row-actions">
             <el-button size="small" type="success" :icon="Edit" @click="edit_media(scope.$index, scope.row)">{{ $t('option.modify') }}</el-button>
             <el-button size="small" type="primary" :icon="FolderOpened" @click="path_dialog_open(scope.$index, scope.row)">
               {{ $t('mediaManage.path') }}
             </el-button>
+            <el-button v-if="canMaintainMedia" size="small" :disabled="mediaSubmitting.has(scope.row.mediaId)"
+              :loading="mediaSubmitting.get(scope.row.mediaId) === 'scan'" @click="submitMediaAction('scan', scope.row)">
+              {{ $t('mediaManage.scan') }}
+            </el-button>
+            <el-button v-if="canMaintainMedia" size="small" :disabled="mediaSubmitting.has(scope.row.mediaId)"
+              :loading="mediaSubmitting.get(scope.row.mediaId) === 'reloadMeta'" @click="submitMediaAction('reloadMeta', scope.row)">
+              {{ $t('path.button.reloadMeta') }}
+            </el-button>
             <el-button size="small" type="info" @click="open_scan_history(scope.row)">扫描记录</el-button>
             <el-button size="small" type="danger" :icon="Delete" @click="do_delete_media(scope.$index, scope.row)">{{ $t('libraryCleanup.disableMedia') }}</el-button>
-          </template>
+          </div>
         </template>
       </el-table-column>
     </el-table>
@@ -142,6 +150,10 @@
               <el-button class="path-item-btn" size="small" type="warning" @click="rescan_path(i)">
                 {{ $t('path.button.re') }}
               </el-button>
+              <el-button v-if="canRefreshMetadata" class="path-item-btn" size="small"
+                :loading="metadataSubmitting.has(i.pathId)" @click="refreshMetadata(i)">
+                {{ $t('path.button.reloadMeta') }}
+              </el-button>
               <el-button class="path-item-btn" size="small" type="danger" @click="delete_path(i)">
                 {{ $t('option.delete') }}
               </el-button>
@@ -189,6 +201,8 @@ import pathApi from '@/api/path';
 import scanRunApi from '@/api/scan-run';
 import storageRootApi from '@/api/storage-root';
 import { confirmLibraryPurge } from '@/utils/library-cleanup';
+import { usePathMetadataRefresh } from '@/themes/composables/use-path-metadata-refresh';
+import { useMediaMaintenance } from '@/themes/composables/use-media-maintenance';
 import tablePager from '@/components/table-pager.vue';
 import i18n from '@/i18n';
 import useBrowseStore from '@/store/browse';
@@ -270,6 +284,8 @@ const previewResult = ref<ScanPreviewResult | null>(null);
 const previewTargetPathId = ref<number | null>(null);
 const savingPathId = ref<number | null>(null);
 const scanningPathId = ref<number | null>(null);
+const { canRefreshMetadata, submitting: metadataSubmitting, refreshMetadata } = usePathMetadataRefresh();
+const { canMaintainMedia, mediaSubmitting, submitMediaAction } = useMediaMaintenance();
 const savedPathSignatures = reactive<Record<number, string>>({});
 const scanRunDialog = ref(false);
 const activeScanRunId = ref<number | null>(null);
@@ -653,6 +669,17 @@ async function batch_delete_media() {
 
 <style lang="less" scoped src="@/style/manage.less"></style>
 <style lang="less" scoped>
+.media-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+}
+
+.media-row-actions .el-button {
+  margin-left: 0;
+  margin-right: 0;
+}
+
 .path-config-box {
   display: flex;
   gap: 8px;
@@ -673,6 +700,14 @@ async function batch_delete_media() {
   margin: 8px 0;
 }
 
+.path-btn-box {
+  flex-wrap: wrap;
+}
+
+.path-btn-box .el-button {
+  margin-left: 0;
+}
+
 @media only screen and (max-width: 767px) {
   .path-config-box,
   .path-btn-box {
@@ -684,7 +719,6 @@ async function batch_delete_media() {
   .path-config-box .el-button,
   .path-btn-box .el-button {
     width: 100%;
-    margin-left: 0;
   }
 }
 </style>

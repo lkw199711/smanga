@@ -21,10 +21,10 @@
       empty-text="暂无解压记录"
     >
       <template #cell-chapterPath="{ value }">
-        <span class="ta-path-cell">{{ value || '-' }}</span>
+        <span class="manage-path-text" :title="value">{{ value || '-' }}</span>
       </template>
       <template #cell-compressPath="{ value }">
-        <span class="ta-path-cell">{{ value || '-' }}</span>
+        <span class="manage-path-text" :title="value">{{ value || '-' }}</span>
       </template>
       <template #actions="{ item }">
         <button class="ta-btn-sm ta-btn-sm-danger" @click="doDelete(item)">🗑 删除</button>
@@ -79,7 +79,6 @@ onMounted(() => load())
 </script>
 
 <style scoped>
-.ta-manage-page { max-width: 120rem; }
 .ta-page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.2rem; }
 .ta-page-head h1 { font-size: 2rem; font-weight: 700; margin: 0; }
 .ta-page-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }
@@ -95,5 +94,4 @@ onMounted(() => load())
 .ta-btn-sm:hover { background: #dbeafe; }
 .ta-btn-sm-danger { color: #ef4444; background: #fef2f2; border-color: #fecaca; }
 .ta-btn-sm-danger:hover { background: #fee2e2; }
-.ta-path-cell { max-width: 30rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 </style>

@@ -20,6 +20,9 @@
         <el-menu-item index="scan" v-if="isAdmin">
           {{ $t('mediaList.scanMedia') }}
         </el-menu-item>
+        <el-menu-item index="meta" v-if="isAdmin">
+          {{ $t('path.button.reloadMeta') }}
+        </el-menu-item>
 
         <el-menu-item index="share" v-if="isAdmin">
           {{ $t('mediaList.shareMedia') }}
@@ -39,14 +42,14 @@
 </template>
 
 <script lang="ts" setup>
-import { watch, ref, computed, onMounted } from 'vue';
+import { watch, ref } from 'vue';
 import i18n from '@/i18n';
 import imageApi from '@/api/image';
 import useBrowseStore from '@/store/browse';
 import androidSeat from '@/layout/components/android-seat.vue';
 import mangaShare from '@/components/share.vue';
 import mediaApi from '@/api/media';
-import { Cookies } from '@/utils';
+import { useMediaMaintenance } from '@/themes/composables/use-media-maintenance';
 import mediaEdit from '@/views/media-manage/components/mediaEdit.vue';
 import placeholder from '@/assets/s-blue.png';
 
@@ -61,9 +64,7 @@ const editMediaDialog = ref(false);
 const props = defineProps(['mediaInfo']);
 const emit = defineEmits(['reload', 'close']);
 
-const isAdmin = computed(() => {
-  return Cookies.getRole() === 'admin';
-});
+const { canMaintainMedia: isAdmin, submitMediaAction } = useMediaMaintenance();
 
 watch(
   () => props.mediaInfo?.mediaCover,
@@ -102,9 +103,12 @@ async function menu_select(key: string) {
 
       break;
     case 'scan':
-      await mediaApi.scan(props.mediaInfo.mediaId);
-      emit('reload', browse.mangaListPage, browse.mangaListPageSize);
-      break;
+    case 'meta': {
+      rightSidebarVisible.value = false;
+      const submitted = await submitMediaAction(key === 'scan' ? 'scan' : 'reloadMeta', props.mediaInfo);
+      if (key === 'scan' && submitted) emit('reload', browse.mangaListPage, browse.mangaListPageSize);
+      return;
+    }
     case 'share':
       mangaShareDialog.value = true;
       break;

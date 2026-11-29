@@ -26,11 +26,15 @@
           <button class="ta-btn-sm" @click="restoreRecord(item)">恢复</button>
           <button class="ta-btn-sm ta-btn-sm-danger" @click="purgeRecord(item)">永久清理</button>
         </template>
-        <template v-else>
+        <div v-else class="ta-media-row-actions">
           <button class="ta-btn-sm" @click="openEdit(item)">✏️ 编辑</button>
           <button class="ta-btn-sm" @click="openPaths(item)">📂 路径</button>
+          <button v-if="canMaintainMedia" type="button" class="ta-btn-sm" :disabled="mediaSubmitting.has(item.mediaId)"
+            @click="submitMediaAction('scan', item)">{{ $t('mediaManage.scan') }}</button>
+          <button v-if="canMaintainMedia" type="button" class="ta-btn-sm" :disabled="mediaSubmitting.has(item.mediaId)"
+            @click="submitMediaAction('reloadMeta', item)">{{ $t('path.button.reloadMeta') }}</button>
           <button class="ta-btn-sm ta-btn-sm-danger" @click="doDelete(item)">停用</button>
-        </template>
+        </div>
       </template>
     </ResponsiveTable>
 
@@ -54,11 +58,15 @@
           <button class="ta-btn-primary" style="align-self:flex-start" @click="openPathAdd">+ 添加路径</button>
           <div v-if="paths.length === 0" class="ta-empty">暂无路径</div>
           <div v-for="p in paths" :key="p.pathId" class="ta-path-item">
-            <span class="ta-path-content">{{ p.pathContent }}</span>
-            <button class="ta-btn-sm" @click="openPathEdit(p)">✏️</button>
-            <button class="ta-btn-sm" @click="scanPath(p)">🔍</button>
-            <button class="ta-btn-sm" @click="rescanPath(p)">🔄</button>
-            <button class="ta-btn-sm ta-btn-sm-danger" @click="deletePath(p)">🗑</button>
+            <span class="ta-path-content manage-path-text" :title="p.pathContent">{{ p.pathContent }}</span>
+            <div class="ta-path-actions">
+              <button class="ta-btn-sm" @click="openPathEdit(p)">✏️</button>
+              <button class="ta-btn-sm" @click="scanPath(p)">🔍</button>
+              <button class="ta-btn-sm" @click="rescanPath(p)">🔄</button>
+              <button v-if="canRefreshMetadata" type="button" class="ta-btn-sm" :disabled="metadataSubmitting.has(p.pathId)"
+                @click="refreshMetadata(p)">{{ $t('path.button.reloadMeta') }}</button>
+              <button class="ta-btn-sm ta-btn-sm-danger" @click="deletePath(p)">🗑</button>
+            </div>
           </div>
         </div>
         <div class="ta-dialog-foot">
@@ -81,6 +89,8 @@ import MediaEditDialog from '@/themes/components/media-edit-dialog.vue'
 import MediaLibraryCreateDialog from '@/themes/components/media-library-create-dialog.vue'
 import PathEditDialog from '@/themes/components/path-edit-dialog.vue'
 import { confirmLibraryPurge } from '@/utils/library-cleanup'
+import { usePathMetadataRefresh } from '@/themes/composables/use-path-metadata-refresh'
+import { useMediaMaintenance } from '@/themes/composables/use-media-maintenance'
 import ResponsiveTable from '@/themes/components/responsive-table.vue'
 import type { RtColumn } from '@/themes/components/responsive-table.vue'
 
@@ -105,6 +115,8 @@ const paths = ref<any[]>([])
 const pathAddDialog = ref(false)
 const pathEditDialog = ref(false)
 const editingPath = ref<any>(null)
+const { canRefreshMetadata, submitting: metadataSubmitting, refreshMetadata } = usePathMetadataRefresh()
+const { canMaintainMedia, mediaSubmitting, submitMediaAction } = useMediaMaintenance()
 
 async function load() {
   try {
@@ -203,7 +215,6 @@ onMounted(() => load())
 </script>
 
 <style scoped>
-.ta-manage-page { max-width: 110rem; }
 .ta-page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.2rem; }
 .ta-page-head h1 { font-size: 2rem; font-weight: 700; margin: 0; }
 .ta-page-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; }
@@ -217,6 +228,8 @@ onMounted(() => load())
 .ta-btn-danger:hover { background: #dc2626; }
 .ta-btn-sm { padding: 0.5rem 1rem; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 1.2rem; }
 .ta-btn-sm:hover { background: #dbeafe; }
+.ta-btn-sm:disabled { opacity: .55; cursor: not-allowed; }
+.ta-media-row-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .ta-btn-sm-danger { color: #ef4444; background: #fef2f2; border-color: #fecaca; }
 .ta-btn-sm-danger:hover { background: #fee2e2; }
 .ta-empty { text-align: center; color: #9ca3af; padding: 3.2rem 0 !important; }
@@ -234,6 +247,8 @@ onMounted(() => load())
 .ta-field input, .ta-select { padding: 0.8rem 1.2rem; border: 1px solid #eaeaea; border-radius: 0.8rem; font-size: 1.3rem; outline: none; }
 .ta-field input:focus, .ta-select:focus { border-color: #2563eb; }
 .ta-select { background: #fff; }
-.ta-path-item { display: flex; align-items: center; gap: 0.8rem; padding: 1rem 1.2rem; background: #f9fafb; border-radius: 0.8rem; border: 1px solid #f3f4f6; }
-.ta-path-content { flex: 1; font-size: 1.3rem; color: #374151; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ta-path-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; padding: 1rem 1.2rem; background: #f9fafb; border-radius: 0.8rem; border: 1px solid #f3f4f6; }
+.ta-path-content { flex: 1 1 18rem; font-size: 1.3rem; color: #374151; }
+.ta-path-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.ta-path-actions .ta-btn-sm { white-space: nowrap; }
 </style>

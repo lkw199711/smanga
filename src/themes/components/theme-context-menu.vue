@@ -41,6 +41,7 @@ import mediaApi from '@/api/media'
 import collectApi from '@/api/collect'
 import historyApi from '@/api/history'
 import latestApi from '@/api/latest'
+import i18n from '@/i18n'
 import { useSessionStore } from '@/store/session'
 import {
   closeThemeContextMenu,
@@ -56,11 +57,14 @@ import TagEditorDialog from '@/themes/components/tag-editor-dialog.vue'
 import ThemeShareDialog from '@/themes/components/theme-share-dialog.vue'
 import { useThemeToast } from '@/themes/composables/use-theme-toast'
 import { themeConfirm } from '@/themes/composables/use-theme-confirm'
+import { useMediaMaintenance } from '@/themes/composables/use-media-maintenance'
 
 type Action = { key: string; label: string; icon: string; danger?: boolean }
 const menuEl = ref<HTMLElement>()
 const route = useRoute()
 const toast = useThemeToast()
+const { t } = i18n.global
+const { submitMediaAction } = useMediaMaintenance()
 const busy = ref(false)
 const collected = ref(false)
 const editMangaDialog = ref(false)
@@ -104,7 +108,14 @@ const actions = computed<Action[]>(() => {
     ]
   }
   return isAdmin.value
-    ? [{ key: 'scan', label: '扫描媒体库', icon: '↻' }, { key: 'share', label: '创建分享链接', icon: '↗' }, { key: 'edit', label: '编辑媒体库', icon: '✎' }, { key: 'remove', label: '移除记录', icon: '⊖', danger: true }, { key: 'delete', label: '删除实体文件', icon: '🗑', danger: true }]
+    ? [
+        { key: 'scan', label: '扫描媒体库', icon: '↻' },
+        { key: 'meta', label: t('path.button.reloadMeta'), icon: '⟳' },
+        { key: 'share', label: '创建分享链接', icon: '↗' },
+        { key: 'edit', label: '编辑媒体库', icon: '✎' },
+        { key: 'remove', label: '移除记录', icon: '⊖', danger: true },
+        { key: 'delete', label: '删除实体文件', icon: '🗑', danger: true },
+      ]
     : []
 })
 
@@ -135,6 +146,12 @@ async function confirm(message: string) {
 async function run(key: string) {
   const data = item.value
   if (!data || busy.value) return
+  if (themeContextMenu.target === 'media' && (key === 'scan' || key === 'meta')) {
+    closeThemeContextMenu()
+    const submitted = await submitMediaAction(key === 'scan' ? 'scan' : 'reloadMeta', data)
+    if (key === 'scan' && submitted) notifyThemeContextMenuChanged('media')
+    return
+  }
   if (key === 'tags') {
     tagsDialogKey.value += 1
     editTagsDialog.value = true
@@ -258,8 +275,7 @@ async function runChapter(key: string, data: any) {
 }
 
 async function runMedia(key: string, data: any) {
-  if (key === 'scan') await mediaApi.scan(data.mediaId)
-  else if (key === 'remove') await mediaApi.delete_media(data.mediaId)
+  if (key === 'remove') await mediaApi.delete_media(data.mediaId)
   else if (key === 'delete') await mediaApi.delete_media(data.mediaId, true)
 }
 

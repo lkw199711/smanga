@@ -15,11 +15,15 @@
 
       <el-table-column prop="pathId" :label="$t('path.id')" width="80"></el-table-column>
 
-      <el-table-column prop="pathContent" :label="$t('path.path')" width="160"></el-table-column>
+      <el-table-column prop="pathContent" :label="$t('path.path')" :min-width="config.isMobile ? 160 : 240">
+        <template #default="{ row }">
+          <span class="manage-path-text" :title="row.pathContent">{{ row.pathContent }}</span>
+        </template>
+      </el-table-column>
 
       <el-table-column prop="createTime" :label="$t('path.createTime')" width="170"></el-table-column>
 
-      <el-table-column :label="$t('account.option')">
+      <el-table-column :label="$t('account.option')" :min-width="config.isMobile ? 80 : 200">
         <template v-slot="scope">
           <template v-if="archived">
             <el-button size="small" type="success" @click="restore_record(scope.row.pathId)">{{ $t('libraryCleanup.restore') }}</el-button>
@@ -29,6 +33,8 @@
             <el-button size="small" type="primary" :icon="Edit" @click="edit_path(scope.$index, scope.row)">{{ $t('path.button.edit') }}</el-button>
             <el-button size="small" type="success" :icon="RefreshRight" @click="scan_path(scope.$index, scope.row)">{{ $t('path.button.update') }}</el-button>
             <el-button size="small" type="warning" :icon="Refresh" @click="rescan_path(scope.$index, scope.row)">{{ $t('path.button.re') }}</el-button>
+            <el-button v-if="canRefreshMetadata" size="small" :loading="submitting.has(scope.row.pathId)"
+              @click="refreshMetadata(scope.row)">{{ $t('path.button.reloadMeta') }}</el-button>
             <el-button size="small" type="danger" :icon="Delete" @click="delete_path(scope.$index, scope.row)">{{ $t('libraryCleanup.detachPath') }}</el-button>
           </template>
         </template>
@@ -93,13 +99,16 @@ import {Delete, Edit, Refresh, RefreshRight} from '@element-plus/icons-vue';
 import {ref, reactive, onMounted} from 'vue';
 import pathApi from '@/api/path';
 import { confirmLibraryPurge } from '@/utils/library-cleanup';
+import { usePathMetadataRefresh } from '@/themes/composables/use-path-metadata-refresh';
 import tablePager from '@/components/table-pager.vue';
 import i18n from '@/i18n';
+import { config } from '@/store';
 import useBrowseStore from '@/store/browse';
 
 const browse = useBrowseStore();
 
 const {t} = i18n.global;
+const { canRefreshMetadata, submitting, refreshMetadata } = usePathMetadataRefresh();
 
 const editPathDialogVisible = ref(false);
 const count = ref(0);

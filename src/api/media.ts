@@ -83,6 +83,9 @@ const mediaApi = {
 		
 		return resData;
 	},
+	async reload_meta(mediaId: number) {
+		await ajax.post(`media/${mediaId}/reload-meta`);
+	},
 
 	/**
 	 * @description: 批量删除媒体库

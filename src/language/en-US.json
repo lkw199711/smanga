@@ -130,6 +130,8 @@
   },
   "mediaManage": {
     "add": "addMedia",
+    "scan": "Scan",
+    "actionError": "Could not submit the library task",
     "modify": "modifyMedia",
     "id": "mediaId",
     "name": "mediaName",
@@ -177,7 +179,9 @@
     },
     "confirm": {
       "title": "confirm deletion",
-      "text": "are you sure to delete this media?"
+      "text": "are you sure to delete this media?",
+      "scan": "Run an incremental scan of all active paths in {media}?",
+      "reloadMeta": "Refresh metadata and covers for manga already imported into {media} in the background? You can follow the tasks in Task Management."
     },
     "title": {
       "read": "read option",
@@ -205,12 +209,14 @@
     },
     "button": {
       "re": "reScan",
+      "reloadMeta": "Refresh metadata",
       "update": "addScan",
       "edit": "\nedit path",
       "batchDelete": "batch delete"
     },
     "warning": {
-      "name": "mediaName cannot be empty!"
+      "name": "mediaName cannot be empty!",
+      "reloadMeta": "Could not submit the metadata refresh task"
     },
     "confirm": {
       "title": "confirm deletion",
@@ -219,6 +225,7 @@
       "text1": "Detach this path and keep its manga and reading history?",
       "title2": "confirm reScan",
       "text2": "Rescan the directory and keep existing manga and reading history for files still present?",
+      "reloadMeta": "Refresh metadata and covers for manga already imported from {path} in the background? You can follow the tasks in Task Management.",
       "batchDeleteText": "Detach the selected paths and keep their manga and reading history?"
     },
     "note": {

@@ -22,7 +22,7 @@
       empty-text="暂无路径"
     >
       <template #cell-pathContent="{ value }">
-        <span class="ta-path-cell">{{ value }}</span>
+        <span class="manage-path-text" :title="value">{{ value }}</span>
       </template>
       <template #actions="{ item }">
         <template v-if="archived">
@@ -33,6 +33,8 @@
           <button class="ta-btn-sm" @click="openEdit(item)">✏️ 编辑</button>
           <button class="ta-btn-sm" @click="scanPath(item)">🔍 扫描</button>
           <button class="ta-btn-sm" @click="rescanPath(item)">🔄 重扫</button>
+          <button v-if="canRefreshMetadata" type="button" class="ta-btn-sm"
+            :disabled="submitting.has(item.pathId)" @click="refreshMetadata(item)">{{ $t('path.button.reloadMeta') }}</button>
           <button class="ta-btn-sm ta-btn-sm-danger" @click="doDelete(item)">移除</button>
         </template>
       </template>
@@ -53,6 +55,7 @@ import { showThemeAlert, showThemeConfirm } from '@/themes/components/theme-aler
 import pathApi from '@/api/path'
 import PathEditDialog from '@/themes/components/path-edit-dialog.vue'
 import { confirmLibraryPurge } from '@/utils/library-cleanup'
+import { usePathMetadataRefresh } from '@/themes/composables/use-path-metadata-refresh'
 import ResponsiveTable from '@/themes/components/responsive-table.vue'
 import type { RtColumn } from '@/themes/components/responsive-table.vue'
 
@@ -69,6 +72,7 @@ const archived = ref(false)
 const searchMediaId = ref('')
 const editDialog = ref(false)
 const editingPath = ref<any>(null)
+const { canRefreshMetadata, submitting, refreshMetadata } = usePathMetadataRefresh()
 
 async function load() {
   const mid = Number(searchMediaId.value) || 0
@@ -127,7 +131,6 @@ async function doDelete(row: any) {
 </script>
 
 <style scoped>
-.ta-manage-page { max-width: 110rem; }
 .ta-page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2rem; flex-wrap: wrap; gap: 1.2rem; }
 .ta-page-head h1 { font-size: 2rem; font-weight: 700; margin: 0; }
 .ta-page-actions { display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: center; }
@@ -141,7 +144,7 @@ async function doDelete(row: any) {
 .ta-btn-ghost:hover { background: #f3f4f6; }
 .ta-btn-sm { padding: 0.5rem 1rem; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; font-size: 1.2rem; }
 .ta-btn-sm:hover { background: #dbeafe; }
+.ta-btn-sm:disabled { opacity: .55; cursor: not-allowed; }
 .ta-btn-sm-danger { color: #ef4444; background: #fef2f2; border-color: #fecaca; }
 .ta-btn-sm-danger:hover { background: #fee2e2; }
-.ta-path-cell { max-width: 40rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 </style>

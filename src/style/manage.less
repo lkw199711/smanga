@@ -1,5 +1,6 @@
 // 管理容器样式
 .manage-container {
+  box-sizing: border-box;
   background-color: #fff;
   border-radius: 12px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
@@ -189,7 +190,7 @@
 @media only screen and (min-width: 1200px) {
   .manage-container {
     width: 100%;
-    max-width: 1400px;
+    max-width: var(--smanga-manage-max-width);
     margin: 30px auto;
   }
 }
