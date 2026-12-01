@@ -42,6 +42,7 @@
 					<span class="sd-nav-icon">{{ item.icon }}</span>
 					<span>{{ item.label }}</span>
 				</div>
+				<OnlineDocsLink v-if="!manageMode" class="sd-nav-item" icon-class="sd-nav-icon" />
 			</nav>
 
 			<div class="sd-sec-title">媒体库</div>
@@ -138,6 +139,7 @@
 </template>
 
 <script lang="ts" setup>
+import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'

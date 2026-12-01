@@ -22,6 +22,7 @@
 				<span class="sb-nav-icon">{{ item.icon }}</span>
 				<span>{{ item.label }}</span>
 			</div>
+			<OnlineDocsLink v-if="!manageMode" class="sb-nav-item" icon-class="sb-nav-icon" />
 		</nav>
 
 		<div class="sb-sec">
@@ -41,6 +42,7 @@
 </template>
 
 <script lang="ts" setup>
+import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { ref, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import mediaStatsApi from '@/api/media-stats'

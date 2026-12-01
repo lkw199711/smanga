@@ -60,6 +60,7 @@
 						<span class="sb-nav-icon">{{ item.icon }}</span>
 						<span>{{ item.label }}</span>
 					</div>
+					<OnlineDocsLink v-if="!manageMode" class="sb-nav-item" icon-class="sb-nav-icon" @click="showSidebar = false" />
 				</nav>
 
 				<div class="sb-sec">
@@ -91,6 +92,7 @@
 </template>
 
 <script lang="ts" setup>
+import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'

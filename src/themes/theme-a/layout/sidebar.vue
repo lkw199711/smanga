@@ -70,6 +70,7 @@
 					<span class="sa-nav-icon">{{ item.icon }}</span>
 					<span>{{ item.label }}</span>
 				</router-link>
+				<OnlineDocsLink class="sa-nav-item" icon-class="sa-nav-icon" />
 			</nav>
 
 			<div class="sa-sec-title">媒体库</div>
@@ -115,6 +116,7 @@
 </template>
 
 <script lang="ts" setup>
+import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { userInfo } from '@/store'

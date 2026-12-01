@@ -68,6 +68,14 @@
             <i :class="['sidebar-icon', 'colour', 'colour-' + routeItem.meta.icon]"></i>
             <template #title>{{ $t(`sidebar.${routeItem.meta.title}`) }}</template>
           </el-menu-item>
+          <li v-if="routeItem.name === 'wiki'" role="none">
+            <OnlineDocsLink
+              role="menuitem"
+              class="el-menu-item sidebar-online-docs"
+              :class="{ 'icon-only': config.sidebarCollapse }"
+              :icon-only="config.sidebarCollapse"
+            />
+          </li>
 
         </template>
       </template>
@@ -143,6 +151,13 @@
               <i :class="['sidebar-icon', 'colour', 'colour-' + routeItem.meta.icon]"></i>
               <template #title>{{ $t(`sidebar.${routeItem.meta.title}`) }}</template>
             </el-menu-item>
+            <li v-if="routeItem.name === 'wiki'" role="none">
+              <OnlineDocsLink
+                role="menuitem"
+                class="el-menu-item sidebar-online-docs"
+                @click="config.sidebarCollapse = false"
+              />
+            </li>
 
           </template>
         </template>
@@ -153,6 +168,7 @@
 </template>
 
 <script lang="ts" setup>
+import OnlineDocsLink from './online-docs-link.vue';
 import { ref, onMounted, onUnmounted, computed } from 'vue'
 import router from '@/router';
 import { config, userConfig } from '@/store';
@@ -308,6 +324,15 @@ onMounted(async () => {
 
 .sidebar:not(.el-menu--collapse) {
   width: 20rem;
+}
+
+.sidebar-online-docs {
+  gap: 0.8rem;
+
+  &.icon-only {
+    justify-content: center;
+    padding: 0;
+  }
 }
 
 .posted {
