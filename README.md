@@ -10,6 +10,8 @@
 
 以emby plex为灵感，为解决漫画阅读需求而开发的漫画阅读器。
 
+[Smanga 使用手册](docs/index.md)涵盖安装、媒体库、网盘挂载、阅读和排障。
+
 - [Smanga](#smanga)
   - [简介](#简介)
   - [安装](#安装)
@@ -841,3 +843,14 @@ Telegram 交流群：https://t.me/+FFgQ7AMIdrg2M2Y1
 ## 开发注意事项
 
 此项目使用nodejs16运行,请注意版本
+
+### 文档站
+
+文档站源码位于 `docs/`，使用独立的 Node.js 24 和 pnpm 环境。从仓库根目录运行以下命令可本地预览。
+
+```bash
+pnpm --dir docs install --frozen-lockfile
+pnpm --dir docs dev
+```
+
+GitHub Actions 的 **Smanga Docs** 工作流会构建 GitHub Pages 版本，并在 **Artifacts** 中提供 `smanga-docs`。将 ZIP 解压到静态站点根目录后即可访问。首次发布时，在仓库的 **Settings → Pages** 中将发布来源设为 **GitHub Actions**。

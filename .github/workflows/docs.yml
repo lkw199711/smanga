@@ -1,0 +1,70 @@
+name: Smanga Docs
+
+on:
+  push:
+    branches: [electron]
+    paths:
+      - docs/**
+      - src/views/wiki/assets/storage-root-guide/**
+      - .github/workflows/docs.yml
+  pull_request:
+    branches: [electron]
+    paths:
+      - docs/**
+      - src/views/wiki/assets/storage-root-guide/**
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smanga-docs-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: docs/package.json
+          run_install: false
+      - run: pnpm install --frozen-lockfile
+      - name: Build GitHub Pages site
+        run: pnpm build --base /smanga/ --outDir .vitepress/dist/pages
+      - name: Build self-hosted site
+        run: pnpm build --base / --outDir .vitepress/dist/self-hosted
+      - name: Upload self-hosted ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: smanga-docs
+          path: docs/.vitepress/dist/self-hosted/
+          if-no-files-found: error
+      - name: Upload GitHub Pages site
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/electron'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/.vitepress/dist/pages/
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/electron'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
