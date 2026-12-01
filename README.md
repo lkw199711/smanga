@@ -193,6 +193,7 @@ services:
       - /vol1:/vol1	#自己有几个硬盘,或者说存储池,就要映射多少目录,保持docker内外路径一致.
       - /vol2:/vol2 #我这里是接了三个硬盘
       - /vol3:/vol3
+      - /vol02:/vol02 #fnos的网盘挂载目录
 
 networks:
   smanga-network:
