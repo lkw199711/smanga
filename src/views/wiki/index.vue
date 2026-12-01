@@ -94,6 +94,7 @@
         <el-tab-pane label="功能特点" name="features"></el-tab-pane>
         <el-tab-pane label="安装指南" name="install"></el-tab-pane>
         <el-tab-pane label="使用说明" name="usage"></el-tab-pane>
+        <el-tab-pane label="网盘根路径" name="storage-root"></el-tab-pane>
         <el-tab-pane label="自定义模板" name="scan-template"></el-tab-pane>
         <el-tab-pane label="外部支持" name="external"></el-tab-pane>
         <el-tab-pane label="注意事项" name="notes"></el-tab-pane>
@@ -246,6 +247,13 @@ services:
           </div>
         </div>
       </div>
+
+      <section v-if="activeTab === 'storage-root'" class="content-section">
+        <h2 class="section-title">获取并配置网盘根路径</h2>
+        <div class="section-content">
+          <StorageRootGuide />
+        </div>
+      </section>
 
       <!-- 自定义扫描模板 -->
       <div v-if="activeTab === 'scan-template'" class="content-section">
@@ -632,6 +640,7 @@ HOMEPAGE_API_KEY=your-random-key-here</code></pre>
 <script lang="ts" setup>
 import { ref, onMounted } from 'vue';
 import axios from 'axios';
+import StorageRootGuide from './components/storage-root-guide.vue';
 
 // 恢复logo引入
 import logoUrl from '@/assets/logo.png';

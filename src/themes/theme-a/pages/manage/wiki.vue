@@ -80,6 +80,11 @@ services:
         <p>顶栏有切换模式的选择框，可切换单页、双页与条漫模式。</p>
       </div>
 
+      <section v-if="activeTab === 'storage-root'" class="ta-section">
+        <h2>获取并配置网盘根路径</h2>
+        <StorageRootGuide />
+      </section>
+
       <!-- 自定义扫描模板 -->
       <div v-if="activeTab === 'scan-template'" class="ta-section">
         <h2>自定义扫描模板</h2>
@@ -268,6 +273,7 @@ services:
 <script lang="ts" setup>
 import { ref } from 'vue'
 import packageJson from '../../../../../package.json'
+import StorageRootGuide from '@/views/wiki/components/storage-root-guide.vue'
 
 const version = packageJson.version || '0.0.0'
 const activeTab = ref('intro')
@@ -277,6 +283,7 @@ const tabs = [
   { key: 'features', label: '功能特点' },
   { key: 'install', label: '安装指南' },
   { key: 'usage', label: '使用说明' },
+  { key: 'storage-root', label: '网盘根路径' },
   { key: 'scan-template', label: '自定义模板' },
   { key: 'external', label: '外部支持' },
   { key: 'notes', label: '注意事项' },
