@@ -853,4 +853,6 @@ pnpm --dir docs install --frozen-lockfile
 pnpm --dir docs dev
 ```
 
+验证打包后的独立文档站时，先运行 `pnpm --dir docs build`，再运行 `pnpm --dir docs preview`。
+
 GitHub Actions 的 **Smanga Docs** 工作流会构建 GitHub Pages 版本，并在 **Artifacts** 中提供 `smanga-docs`。将 ZIP 解压到静态站点根目录后即可访问。首次发布时，在仓库的 **Settings → Pages** 中将发布来源设为 **GitHub Actions**。

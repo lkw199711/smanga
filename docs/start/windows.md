@@ -1,7 +1,7 @@
 # Windows 安装
 
-1. 打开 [Smanga Releases](https://github.com/lkw199711/smanga/releases)，下载适用于你的 Windows 版本的安装包或 ZIP。
-2. 使用 ZIP 时，先将整个目录解压到准备长期保存的位置，再启动 Smanga。请等待首次初始化完成。
+1. 打开 [Smanga Releases](https://github.com/lkw199711/smanga/releases)，下载对应版本的 Windows ZIP。
+2. 将整个目录解压到准备长期保存的位置，再启动 Smanga。请等待首次初始化完成。
 3. 按 [首次登录](./index.md#首次登录) 登录，然后 [添加媒体库](../storage/media-library.md)。
 
 ## 填写漫画目录

@@ -4,13 +4,14 @@ export default defineConfig({
   lang: 'zh-CN',
   title: 'Smanga 文档',
   description: 'Smanga 的安装、网盘挂载、媒体库管理与阅读指南。',
+  outDir: '.vitepress/dist/self-hosted',
   head: [['meta', { name: 'theme-color', content: '#1759d2' }]],
   themeConfig: {
     nav: [
       { text: '快速开始', link: '/start/', activeMatch: '^/start/' },
-      { text: '存储与媒体库', link: '/storage/media-library', activeMatch: '^/storage/' },
-      { text: '日常使用', link: '/usage/reading', activeMatch: '^/usage/' },
-      { text: '升级与排障', link: '/maintenance/troubleshooting', activeMatch: '^/maintenance/' },
+      { text: '存储与媒体库', link: '/storage/', activeMatch: '^/storage/' },
+      { text: '日常使用', link: '/usage/', activeMatch: '^/usage/' },
+      { text: '升级与排障', link: '/maintenance/', activeMatch: '^/maintenance/' },
     ],
     sidebar: [
       {
@@ -25,14 +26,18 @@ export default defineConfig({
       {
         text: '存储与媒体库',
         items: [
+          { text: '存储配置概览', link: '/storage/' },
           { text: '添加媒体库', link: '/storage/media-library' },
           { text: '网盘根路径', link: '/storage/network-drive' },
+          { text: '扫描与更新', link: '/storage/scanning' },
           { text: '自定义扫描模板', link: '/storage/scan-templates' },
         ],
       },
       {
         text: '日常使用',
         items: [
+          { text: '阅读指南概览', link: '/usage/' },
+          { text: '浏览与搜索漫画', link: '/usage/browsing' },
           { text: '阅读、书签与收藏', link: '/usage/reading' },
           { text: 'OPDS 订阅', link: '/usage/opds' },
         ],
@@ -40,8 +45,10 @@ export default defineConfig({
       {
         text: '升级与排障',
         items: [
+          { text: '维护与排障概览', link: '/maintenance/' },
           { text: '备份与升级', link: '/maintenance/upgrade' },
           { text: '常见问题', link: '/maintenance/troubleshooting' },
+          { text: '任务管理', link: '/maintenance/tasks' },
         ],
       },
     ],

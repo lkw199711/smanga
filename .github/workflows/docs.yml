@@ -39,9 +39,9 @@ jobs:
           run_install: false
       - run: pnpm install --frozen-lockfile
       - name: Build GitHub Pages site
-        run: pnpm build --base /smanga/ --outDir .vitepress/dist/pages
+        run: pnpm build:pages
       - name: Build self-hosted site
-        run: pnpm build --base / --outDir .vitepress/dist/self-hosted
+        run: pnpm build
       - name: Upload self-hosted ZIP
         uses: actions/upload-artifact@v4
         with:

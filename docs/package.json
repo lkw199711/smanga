@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",
+    "build:pages": "vitepress build --base /smanga/ --outDir .vitepress/dist/pages",
     "preview": "vitepress preview"
   },
   "devDependencies": {
