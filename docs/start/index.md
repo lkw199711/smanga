@@ -7,6 +7,7 @@ Smanga 是一个自托管漫画阅读器。它从服务器能访问的目录扫�
 | 运行环境 | 安装入口 |
 | --- | --- |
 | Linux 服务器或支持 Docker 的 NAS | [Docker Compose](./docker.md) |
+| Docker 部署且需要独立数据库 | [Compose 与 PostgreSQL](./postgresql.md) |
 | 飞牛 fnOS，漫画存在 NAS 或网盘 | [飞牛 fnOS](./fnos.md) |
 | Windows 电脑 | [Windows](./windows.md) |
 

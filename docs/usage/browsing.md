@@ -10,6 +10,8 @@
 2. 按目标选择 **漫画** 或 **章节** 标签页，再输入关键字。
 3. 点击漫画结果进入详情，点击章节结果直接进入阅读。
 
+<GuideImage :src="searchTabs" :width="765" :height="202" alt="Smanga 搜索页标出漫画和章节标签页，以及示例关键词输入框" caption="先选择搜索范围，再输入关键字" />
+
 结果为空时，可缩短关键字并确认选对标签页。若同一内容在另一个账号可见，请管理员检查当前账号的媒体库权限。新文件也需要先[扫描入库](../storage/scanning.md)。
 
 ## 按目录或标签浏览
@@ -17,3 +19,8 @@
 - **目录浏览**先选择媒体库，再逐层打开目录。顶部面包屑可以返回上级，也可以直接回到媒体库根目录。
 - **标签**按已入库漫画的标签查找，适合跨目录找同类型作品。
 - 想重新打开经常阅读的漫画，可从 [收藏或最近阅读](./reading.md) 进入。
+
+<script setup>
+import GuideImage from '../.vitepress/theme/GuideImage.vue'
+import searchTabs from '../images/guides/smanga-search-tabs.png'
+</script>

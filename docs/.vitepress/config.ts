@@ -19,6 +19,7 @@ export default defineConfig({
         items: [
           { text: '选择安装方式', link: '/start/' },
           { text: 'Docker Compose', link: '/start/docker' },
+          { text: 'Compose 与 PostgreSQL', link: '/start/postgresql' },
           { text: '飞牛 fnOS', link: '/start/fnos' },
           { text: 'Windows', link: '/start/windows' },
         ],
@@ -29,6 +30,7 @@ export default defineConfig({
           { text: '存储配置概览', link: '/storage/' },
           { text: '添加媒体库', link: '/storage/media-library' },
           { text: '网盘根路径', link: '/storage/network-drive' },
+          { text: '漫画文件与目录结构', link: '/storage/file-layouts' },
           { text: '扫描与更新', link: '/storage/scanning' },
           { text: '自定义扫描模板', link: '/storage/scan-templates' },
         ],
@@ -40,6 +42,8 @@ export default defineConfig({
           { text: '浏览与搜索漫画', link: '/usage/browsing' },
           { text: '阅读、书签与收藏', link: '/usage/reading' },
           { text: 'OPDS 订阅', link: '/usage/opds' },
+          { text: 'Homepage 仪表盘', link: '/usage/homepage' },
+          { text: '账号与媒体库权限', link: '/usage/accounts' },
         ],
       },
       {
@@ -47,6 +51,7 @@ export default defineConfig({
         items: [
           { text: '维护与排障概览', link: '/maintenance/' },
           { text: '备份与升级', link: '/maintenance/upgrade' },
+          { text: '应用数据与日志', link: '/maintenance/data-and-logs' },
           { text: '常见问题', link: '/maintenance/troubleshooting' },
           { text: '任务管理', link: '/maintenance/tasks' },
         ],

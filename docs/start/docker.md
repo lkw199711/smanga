@@ -36,3 +36,16 @@ docker compose logs -f smanga
 看到服务开始监听 `9797` 后，在浏览器打开 `http://服务器地址:9797`。退出日志查看可按 `Ctrl+C`，容器会继续运行。
 
 首次登录见 [选择安装方式](./index.md#首次登录)，下一步是 [添加媒体库](../storage/media-library.md)。使用飞牛时可继续看 [飞牛 fnOS](./fnos.md)。
+
+## 验证容器可以读取漫画
+
+进入 Smanga 的媒体库配置前，可以先从终端检查容器所见的目录。
+
+```bash
+docker compose ps
+docker compose exec smanga ls -la /manga
+```
+
+如果宿主机能打开漫画目录，容器里却为空，请核对映射两侧是否用对，以及网盘是否在容器启动前就绪。网页打不开时，先查看 [应用数据与日志](../maintenance/data-and-logs.md)。
+
+想把数据库单独管理时，参见 [Compose 与 PostgreSQL](./postgresql.md)。

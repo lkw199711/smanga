@@ -6,6 +6,8 @@
 
 点击 **刷新** 获取当前状态。列表主要显示等待和处理中的任务。点击单条任务的 **详情**，可查看任务 ID、队列和可用的执行信息。
 
+<GuideImage :src="taskQueue" :width="1003" :height="103" alt="Smanga 任务管理页面顶部标出查看失败任务按钮" caption="在任务管理打开失败列表" />
+
 任务从队列消失后，回到对应媒体库核对章节或元数据。若预期结果仍未出现，请检查失败列表。
 
 ## 查看失败原因并重试
@@ -19,3 +21,8 @@
 ## 清理等待任务
 
 支持此操作的版本可以删除可移除的等待任务，或清空可清理的待执行队列。已经开始处理的任务和永久清理任务有各自的保护限制。要停止提交更多扫描任务时，先检查相关路径是否开启了自动扫描。
+
+<script setup>
+import GuideImage from '../.vitepress/theme/GuideImage.vue'
+import taskQueue from '../images/guides/smanga-task-queue.png'
+</script>
