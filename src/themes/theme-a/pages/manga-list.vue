@@ -1,6 +1,6 @@
 <template>
   <div class="ta-manga-list">
-    <div class="ta-toolbar">
+    <div ref="headerRef" class="ta-toolbar">
       <div class="ta-toolbar-title">
         <h1>{{ mediaName || '漫画列表' }}</h1>
         <span v-if="total > 0" class="ta-count-badge">{{ total }}</span>
@@ -117,10 +117,11 @@ const mediaId = computed(() => Number(route.params.mediaId) || 0)
 
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const headerRef = ref<HTMLElement | null>(null)
 const keyword = ref('')
 const batchKeyword = ref('')
 const order = computed({ get: () => userConfig.order, set: (v) => { userConfig.order = v } })
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga' })
+const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga', mobileHeader: headerRef })
 const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
   computed(() => themeListKeys.manga(mediaId.value)),
   'manga',

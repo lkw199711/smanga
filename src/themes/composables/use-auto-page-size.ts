@@ -13,6 +13,8 @@ import type { PageSizeKind } from './use-page-size'
 
 export interface AutoPageSizeOptions {
 	kind?: MaybeRefOrGetter<PageSizeKind>
+	/** Header before any conditional controls above the list on mobile. */
+	mobileHeader?: Ref<HTMLElement | null>
 	/** Space kept for the pager below the list, in CSS pixels. */
 	bottomReserve?: MaybeRefOrGetter<number>
 	/** Expected row height used before real list data exists. */
@@ -52,13 +54,11 @@ function findScrollPort(element: HTMLElement): HTMLElement | null {
 	return null
 }
 
-function visibleMobileNavHeight() {
+function hasVisibleMobileNav() {
 	const nav = document.querySelector<HTMLElement>(MOBILE_NAV_SELECTOR)
-	if (!nav) return 0
+	if (!nav) return false
 	const style = getComputedStyle(nav)
-	if (style.display === 'none' || style.visibility === 'hidden') return 0
-	const rect = nav.getBoundingClientRect()
-	return rect.height > 0 ? rect.height : 0
+	return style.display !== 'none' && style.visibility !== 'hidden' && nav.getBoundingClientRect().height > 0
 }
 
 function firstRowColumnCount(rects: DOMRect[]) {
@@ -206,23 +206,26 @@ export function useAutoPageSize(
 		largestItemHeight = Math.max(largestItemHeight, safeHeight)
 
 		const scrollPort = findScrollPort(element)
+		const mobile = window.innerWidth < 768 || hasVisibleMobileNav()
 		const viewportBottom = window.visualViewport?.height || window.innerHeight
-		const elementTop = element.getBoundingClientRect().top
 		const scrollPortRect = scrollPort?.getBoundingClientRect()
-		const layoutTop = Math.max(elementTop, scrollPortRect?.top || 0)
+		const headerRect = mobile ? options.mobileHeader?.value?.getBoundingClientRect() : undefined
+		const contentTop = headerRect?.bottom ?? element.getBoundingClientRect().top
+		// Use the top at rest so scrolling or mounting the batch toolbar cannot resize a mobile page.
+		const scrollOffset = mobile ? (scrollPort?.scrollTop ?? window.scrollY) : 0
+		const layoutTop = Math.max(contentTop + scrollOffset, scrollPortRect?.top || 0)
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
 		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const configuredReserve = Number(toValue(options.bottomReserve))
+		// The mobile pager has a 4rem top margin and 3.6rem compact controls.
 		const bottomReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
 			? configuredReserve
-			: rootFontSize * 10
-		const usableHeight = Math.max(
-			largestItemHeight,
-			layoutHeight - bottomReserve - visibleMobileNavHeight(),
-		)
+			: rootFontSize * (mobile ? 7.6 : 10)
+		// The mobile layouts already reserve scrolling space below the fixed navigation.
+		const usableHeight = Math.max(largestItemHeight, layoutHeight - bottomReserve)
 		const rows = Math.max(
-			1,
+			mobile ? 3 : 1,
 			Math.floor((usableHeight + rowGap) / (largestItemHeight + rowGap)),
 		)
 		const maximum = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
@@ -246,6 +249,8 @@ export function useAutoPageSize(
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver = new ResizeObserver(() => scheduleMeasure(120))
 			resizeObserver.observe(element)
+			const mobileHeader = options.mobileHeader?.value
+			if (mobileHeader) resizeObserver.observe(mobileHeader)
 			if (observedScrollPort && observedScrollPort !== element) {
 				resizeObserver.observe(observedScrollPort)
 			}
@@ -262,7 +267,7 @@ export function useAutoPageSize(
 		scheduleMeasure(120)
 	}
 
-	watch(container, () => nextTick(connectObservers), { flush: 'post' })
+	watch([container, () => options.mobileHeader?.value], () => nextTick(connectObservers), { flush: 'post' })
 	watch(
 		() => [
 			currentKind(options.kind),

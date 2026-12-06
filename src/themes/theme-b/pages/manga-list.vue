@@ -1,6 +1,6 @@
 <template>
   <div class="tb-page tb-manga-list">
-    <div class="tb-toolbar">
+    <div ref="headerRef" class="tb-toolbar">
       <div class="tb-toolbar-title">
         <h1>{{ mediaName || '漫画列表' }}</h1>
         <span v-if="total > 0" class="tb-count-badge">{{ total }}</span>
@@ -119,10 +119,11 @@ const mediaId = computed(() => Number(route.params.mediaId) || 0)
 
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const headerRef = ref<HTMLElement | null>(null)
 const keyword = ref('')
 const batchKeyword = ref('')
 const order = ref('updateTimeDesc')
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga' })
+const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga', mobileHeader: headerRef })
 const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
   computed(() => themeListKeys.manga(mediaId.value)),
   'manga',

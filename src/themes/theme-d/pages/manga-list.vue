@@ -1,7 +1,7 @@
 <template>
   <div class="td-manga-list">
     <!-- 顶部工具条:标题 + 筛选按钮 -->
-    <div class="td-toolbar">
+    <div ref="headerRef" class="td-toolbar">
       <div class="td-toolbar-head">
         <h2 class="td-page-title">{{ mediaName || '漫画列表' }}</h2>
         <div class="td-count-badge" v-if="total > 0">{{ total }}</div>
@@ -104,8 +104,9 @@ const router = useRouter()
 const mediaId = computed(() => Number(route.params.mediaId) || 0)
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const headerRef = ref<HTMLElement | null>(null)
 const mediaName = ref('')
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga' })
+const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga', mobileHeader: headerRef })
 const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
   computed(() => themeListKeys.manga(mediaId.value)),
   'manga',
