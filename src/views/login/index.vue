@@ -163,7 +163,9 @@ async function load_user_config() {
 	}
 
 	// 使用数据库用户设置，覆盖当前设置
-	Object.assign(userConfig, configValue.userConfig);
+	Object.assign(userConfig, configValue.userConfig, {
+		readImageQuality: configValue.userConfig?.readImageQuality ?? configValue.readImageQuality ?? 'original',
+	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 
 	if (userConfig?.mangaPageSize != 0) {

@@ -12,6 +12,7 @@ import {
 	type ScheduledTaskHandle,
 } from '@/utils/request-scheduler';
 import placeholder from '@/assets/s-blue-high.png';
+import type { ReaderImageProfile } from '@/utils/reader-image-quality';
 
 const img = Axios.create({
 	baseURL: url + '/image',
@@ -44,18 +45,25 @@ const imageCache = useImageStore(pinia);
 
 interface ImageGetOptions {
 	file: string;
+	profile?: ReaderImageProfile;
 	saveCache?: boolean;
 	again?: boolean;
 	priority?: number;
 	signal?: AbortSignal;
 }
 
-interface CoverGetOptions extends Omit<ImageGetOptions, 'file'> {
+interface CoverGetOptions extends Omit<ImageGetOptions, 'file' | 'profile'> {
 	kind: 'manga' | 'chapter' | 'meta';
 	id?: number | string;
 	file?: string;
 	version?: string;
 	cacheOnly?: boolean;
+}
+
+interface ChapterImageRequest {
+	page: number;
+	chapterId: number;
+	mangaId: number;
 }
 
 interface PendingImageRequest {
@@ -139,10 +147,12 @@ function getOrCreateImageRequest({
 	file,
 	key = file,
 	coverUrl,
+	profile,
+	chapter,
 	saveCache = true,
 	again = true,
 	priority = 0,
-}: Omit<ImageGetOptions, 'signal'> & {key?: string; coverUrl?: string}) {
+}: Omit<ImageGetOptions, 'signal'> & {key?: string; coverUrl?: string; chapter?: ChapterImageRequest}) {
 	const existing = pendingImages.get(key);
 	if (existing) {
 		existing.saveCache ||= saveCache;
@@ -164,7 +174,7 @@ function getOrCreateImageRequest({
 				try {
 					const response = coverUrl
 						? await img({url: coverUrl, signal})
-						: await img({data: {file}, signal});
+						: await img({data: {file, profile, ...chapter}, signal});
 					if (signal.aborted) throw createAbortError();
 
 					if (entry.saveCache) {
@@ -213,19 +223,24 @@ function getOrCreateImageRequest({
 const imageApi = {
 	async get({
 		file,
+		profile = 'original',
 		saveCache = true,
 		again = true,
 		priority = 0,
 		signal,
-	}: ImageGetOptions): Promise<any> {
+	}: ImageGetOptions, chapter?: ChapterImageRequest): Promise<any> {
 		if (!file) return false;
 		if (signal?.aborted) throw createAbortError();
 
-		const cached = imageCache.get(file);
+		const key = JSON.stringify(['image', file, profile]);
+		const cached = imageCache.get(key);
 		if (cached) return cached;
 
 		const entry = getOrCreateImageRequest({
 			file,
+			key,
+			profile,
+			chapter,
 			saveCache,
 			again,
 			priority,
@@ -280,11 +295,24 @@ const imageApi = {
 		file: string,
 		page: number,
 		chapterId: number,
-		mangaId: number
+		mangaId: number,
+		profile?: ReaderImageProfile,
+		signal?: AbortSignal,
 	) {
 		if (!file) return false;
+		if (profile !== undefined) return this.get({file, profile, signal}, {page, chapterId, mangaId});
 		const res = await img({data: {file, page, chapterId, mangaId}});
 		return res.data;
+	},
+
+	async downloadOriginal(file: string) {
+		if (!file) return;
+		const { data: objectUrl } = await img({data: {file, profile: 'original'}});
+		const link = document.createElement('a');
+		link.href = objectUrl;
+		link.download = file.split(/[\\/]/).pop() || 'smangaImage';
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 	},
 
 	async upload({
