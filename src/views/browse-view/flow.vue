@@ -36,7 +36,7 @@
     <page-number :page="currentPage" :count="browseStore.pageCount" />
 
     <!-- 解压缩指示器 -->
-    <images-loader ref="imagesLoaderRef" @page_change="page_change" :key="browseStore.chapterId" />
+    <images-loader ref="imagesLoaderRef" @page_change="queue.flowQueue.add(page_change)" :key="browseStore.chapterId" />
 
     <!-- 阅读完成指示器 -->
     <finish-indicator :visible="lastImageShown" :disabled="isLastChapter" @nextChapter="next_chapter" />
@@ -151,6 +151,8 @@ import {computed, ref, watch, onMounted, onUnmounted} from 'vue';
 import {ElMessage} from 'element-plus';
 import {useI18n} from 'vue-i18n';
 import imageApi from '@/api/image';
+import {isAbortError} from '@/utils/request-scheduler';
+import {readerImageProfile} from '@/utils/reader-image-quality';
 import {delay, window_go_top} from '@/utils';
 import {config, userConfig} from '@/store';
 import i18n from '@/i18n';
@@ -163,6 +165,7 @@ import imagesLoader from './components/imagesLoader.vue';
 import {useRoute, useRouter} from 'vue-router';
 import queue from '@/store/quque';
 import useBrowseStore from '@/store/browse';
+import {downloadReaderImage} from './utils/reader-image';
 import _ from 'lodash';
 const {t} = i18n.global;
 const {t: vueI18nT} = useI18n();
@@ -362,12 +365,13 @@ let currentPage = ref(1);
 
 // 在中途加载 前置没有加载的页面数量
 let beforeBookMark = 0;
+let flowRequests = new AbortController();
 
 watch(
   [currentPage, () => browseStore.imagePathList.length],
   ([currentPage]) => {
     if (!browseStore.imagePathList?.length) return;
-    const pageImage = browseStore.imagePathList[currentPage - beforeBookMark - 1] || '';
+    const pageImage = browseStore.imagePathList[currentPage - 1] || '';
     // 记录页码
     browseStore.page = currentPage;
     // 记录当前图片
@@ -388,24 +392,23 @@ async function page_change() {
     return;
   }
 
-  // 是否加载完全部
-  finished.value = page > browseStore.imagePathList.length;
-
-  // 加载页面并等待返回
-  await load_image(page - 1);
+  if (page > browseStore.imagePathList.length) return;
+  const signal = flowRequests.signal;
+  if (!await load_image(page - 1) || signal.aborted) return;
 
   // 加载完第一张图即可改变状态
   browseStore.imageLoaded = true;
 
   // 页码递增
   ++page;
+  finished.value = page > browseStore.imagePathList.length;
 
   const screenHeight = window.screen.height;
   const listHeight = flowList.value?.scrollHeight || 0;
-  if (userConfig.loadAllFlowIamge && page < browseStore.imagePathList.length) {
+  if (userConfig.loadAllFlowIamge && !finished.value) {
     // 如果开启了自动加载所有图片 则继续加载下一页
     queue.flowQueue.add(page_change);
-  } else if (listHeight < screenHeight && page < browseStore.imagePathList.length) {
+  } else if (listHeight < screenHeight && !finished.value) {
     // 当图片列表小于屏幕高度时 继续加载图片
     queue.flowQueue.add(page_change);
   }
@@ -422,7 +425,8 @@ async function before_page() {
   }
 
   // 向前加载一页
-  await load_image(--beforeBookMark, true);
+  const signal = flowRequests.signal;
+  if (!await load_image(--beforeBookMark, true) || signal.aborted) return;
 
   // 重新计算当前页码
   scroll_page();
@@ -439,11 +443,19 @@ async function before_page() {
  * @return {*}
  */
 async function load_image(index: number, unshift = false) {
-  // 无数据 退出
-  if (!browseStore.imagePathList[index]) return false;
+  const file = browseStore.imagePathList[index];
+  if (!file) return false;
+  const signal = flowRequests.signal;
   const mangaId = Number(route.query.mangaId);
-  const chapterId = Number(route.query.chapterId);
-  const res = await imageApi.chapter_img(browseStore.imagePathList[index], index + 1, chapterId, mangaId);
+  const chapterId = Number(route.query.chapterId || route.params.chapterId);
+  let res: string;
+  try {
+    res = await imageApi.chapter_img(file, index + 1, chapterId, mangaId, readerImageProfile.value, signal);
+  } catch (error) {
+    if (isAbortError(error)) return false;
+    throw error;
+  }
+  if (signal.aborted || file !== browseStore.imagePathList[index]) return false;
 
   if (unshift) {
     browseStore.imageFileList.unshift(res);
@@ -462,7 +474,11 @@ async function load_image(index: number, unshift = false) {
  */
 async function reload_page(clearPage = true, pageParams = 1) {
   // 清空队列
+  flowRequests.abort();
+  flowRequests = new AbortController();
   queue.flowQueue.clear();
+  finished.value = false;
+  lastImageShown.value = false;
   // 重置越界滚动切章状态
   overscrollDelta.value = 0;
   topOverscrollDelta.value = 0;
@@ -583,7 +599,7 @@ function scroll_page() {
 
   if (!flowListDom) return 0;
 
-  if (scrollY >= maxScrollY - 200) {
+  if (!finished.value && scrollY >= maxScrollY - 200) {
     Array(userConfig.flowLoadStep)
       .fill(0)
       .forEach(() => queue.flowQueue.add(page_change));
@@ -597,7 +613,7 @@ function scroll_page() {
   lastImageShown.value && queue.saveLatestQueue.add(() => browseStore.save_latest(lastImageShown.value));
 
   for (let i = 0; i < imgs.length; i++) {
-    if (scrollY <= imgs[i].offsetTop) {
+    if (imgs[i].getBoundingClientRect().bottom > 0) {
       currentPage.value = i + beforeBookMark + 1;
       return;
     }
@@ -608,13 +624,7 @@ function scroll_page() {
  * 下载当前图片
  */
 function dwonload_image() {
-  // 获取当前图片
-  const src = browseStore.imageFileList[currentPage.value - beforeBookMark - 1];
-
-  const a = document.createElement('a');
-  a.href = src;
-  a.download = 'smangaImage.png';
-  a.click();
+  if (browseStore.imageLoaded) void downloadReaderImage(browseStore.imagePathList[currentPage.value - 1]);
 }
 
 function open_jump_dialog() {
@@ -642,6 +652,8 @@ async function jump_page(pageNum?: number) {
   }
 }
 
+const scrollPageThrottled = _.throttle(scroll_page, 200);
+
 // 生命周期
 onMounted(() => {
   // 设置浏览模式
@@ -662,7 +674,7 @@ onMounted(() => {
   // 防抖
   // window.addEventListener('scroll', _.debounce(scroll_page, 50), { passive: true });
   // 节流
-  window.addEventListener('scroll', _.throttle(scroll_page, 200), {passive: true});
+  window.addEventListener('scroll', scrollPageThrottled, {passive: true});
 
   // 到底后继续滚动切下一章
   window.addEventListener('wheel', handle_overscroll_wheel, {passive: true});
@@ -672,10 +684,28 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  flowRequests.abort();
+  queue.flowQueue.clear();
+  window.removeEventListener('scroll', scrollPageThrottled);
+  scrollPageThrottled.cancel();
   window.removeEventListener('wheel', handle_overscroll_wheel);
   window.removeEventListener('touchstart', handle_overscroll_touchstart);
   window.removeEventListener('touchmove', handle_overscroll_touchmove);
   window.removeEventListener('touchend', handle_overscroll_touchend);
+});
+
+watch(readerImageProfile, () => {
+  if (!browseStore.imagePathList.length) return;
+  flowRequests.abort();
+  flowRequests = new AbortController();
+  queue.flowQueue.clear();
+  browseStore.imageFileList = [];
+  finished.value = false;
+  lastImageShown.value = false;
+  page = Math.min(currentPage.value, browseStore.imagePathList.length);
+  beforeBookMark = page - 1;
+  window_go_top();
+  queue.flowQueue.add(page_change);
 });
 
 // 订阅 control-panel 触发的阅读器操作

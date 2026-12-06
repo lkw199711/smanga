@@ -86,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref, onMounted, watch} from 'vue';
+import {ref, onMounted, onBeforeUnmount, watch} from 'vue';
 import {config, userConfig} from '@/store';
 import chapterListMenu from './components/chapter-list-menu.vue';
 import bookmark from './components/bookmark.vue';
@@ -100,7 +100,8 @@ import {useRoute, useRouter} from 'vue-router';
 import imageApi from '@/api/image';
 import useBrowse from '@/store/browse';
 import sBlue from '@/assets/s-blue-high.png';
-import {loadReaderImage, preloadReaderImage} from './utils/reader-image';
+import {downloadReaderImage, loadReaderImage, preloadReaderImage} from './utils/reader-image';
+import {readerImageProfile} from '@/utils/reader-image-quality';
 import {usePagedReaderNavigation} from './composables/use-paged-reader-navigation';
 const {t} = i18n.global;
 
@@ -137,6 +138,7 @@ async function page_change(pageParams: number) {
   page.value = pageParams;
   const even = pageParams % 2 === 0;
   const pageImage = browseStore.imagePathList[Math.ceil(pageParams / 2) - 1];
+  if (!pageImage) return;
   const requestId = ++pageRequestId;
   loading.value = true;
 
@@ -145,7 +147,7 @@ async function page_change(pageParams: number) {
     if (nextSrc) {
       await preloadReaderImage(nextSrc);
     } else {
-      const sourceSrc = await imageApi.get({file: pageImage});
+      const sourceSrc = await imageApi.get({file: pageImage, profile: readerImageProfile.value});
       const img = await loadReaderImage(sourceSrc);
       if (requestId !== pageRequestId) return;
 
@@ -282,12 +284,7 @@ function toggle_controls() {
  * 下载当前图片
  */
 function dwonload_image() {
-  const src = imgSrc.value;
-
-  const a = document.createElement('a');
-  a.href = src;
-  a.download = 'smangaImage.png';
-  a.click();
+  if (browseStore.imageLoaded) void downloadReaderImage(browseStore.pageImage);
 }
 
 onMounted(() => {
@@ -299,6 +296,12 @@ onMounted(() => {
 
   // 加载自定义视图宽度
   browseStore.load_view_width('half');
+});
+
+onBeforeUnmount(() => { pageRequestId++; });
+watch(readerImageProfile, () => {
+  browseStore.imageFileList = [];
+  return page_change(page.value);
 });
 
 // 订阅 control-panel 触发的阅读器操作

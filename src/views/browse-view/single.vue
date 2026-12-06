@@ -86,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref, onMounted, watch} from 'vue';
+import {ref, onMounted, onBeforeUnmount, watch} from 'vue';
 import {config, userConfig} from '@/store';
 import chapterListMenu from './components/chapter-list-menu.vue';
 import bookmark from './components/bookmark.vue';
@@ -100,7 +100,8 @@ import {useRoute, useRouter} from 'vue-router';
 import imageApi from '@/api/image';
 import useBrowseStore from '@/store/browse';
 import sBlue from '@/assets/s-blue-high.png';
-import {preloadReaderImage} from './utils/reader-image';
+import {downloadReaderImage, preloadReaderImage} from './utils/reader-image';
+import {readerImageProfile} from '@/utils/reader-image-quality';
 import {usePagedReaderNavigation} from './composables/use-paged-reader-navigation';
 const {t} = i18n.global;
 
@@ -140,10 +141,11 @@ const {
 async function page_change(pageParams: number) {
   page.value = pageParams;
   const pageImage = browseStore.imagePathList[pageParams - 1];
+  if (!pageImage) return;
   const requestId = ++pageRequestId;
   loading.value = true;
   try {
-    const nextSrc = await imageApi.get({file: pageImage});
+    const nextSrc = await imageApi.get({file: pageImage, profile: readerImageProfile.value});
     await preloadReaderImage(nextSrc);
     if (requestId !== pageRequestId) return;
 
@@ -262,12 +264,7 @@ function toggle_controls() {
  * 下载当前图片
  */
 function dwonload_image() {
-  const src = imgSrc.value;
-
-  const a = document.createElement('a');
-  a.href = src;
-  a.download = 'smangaImage.png';
-  a.click();
+  if (browseStore.imageLoaded) void downloadReaderImage(browseStore.pageImage);
 }
 
 onMounted(() => {
@@ -280,6 +277,9 @@ onMounted(() => {
   browseStore.load_view_width('single');
 
 });
+
+onBeforeUnmount(() => { pageRequestId++; });
+watch(readerImageProfile, () => page_change(page.value));
 
 // 订阅 control-panel 触发的阅读器操作
 watch(() => browseStore.readerActionTick.download, (v, ov) => { if (v > (ov || 0)) dwonload_image(); });

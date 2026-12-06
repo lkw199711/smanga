@@ -2,6 +2,7 @@ import { reactive } from 'vue';
 import { GlobalData } from '@/store/type';
 import { readScopedCookie } from '@/utils/persistence';
 import { screenType } from '@/type/store';
+import type { ReaderImageProfile } from '@/utils/reader-image-quality';
 
 export const globalData: GlobalData = reactive({
 	bookmarkList: [],
@@ -82,6 +83,7 @@ export const userConfig = reactive({
 	chapterOrder: 'number',
 	// 翻页方向调转（触摸滑动与键盘导航）
 	pageTurningReverse: false,
+	readImageQuality: 'original' as ReaderImageProfile,
 	// 显示页码
 	showPageNumber: true,
 	mangaPageSize: 0,
