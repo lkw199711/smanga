@@ -196,6 +196,13 @@
       </div>
     </el-card>
 
+    <el-card class="setting-card mt-6" shadow="hover">
+      <template #header>
+        <span class="card-title">{{ $t('option.imageCompressionTitle') }}</span>
+      </template>
+      <reader-compression-settings />
+    </el-card>
+
     <!-- 队列设置卡片 -->
     <el-card class="setting-card mt-6" shadow="hover">
       <template #header>
@@ -510,6 +517,7 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue';
 import serveSettingApi from '@/api/serve-setting';
+import ReaderCompressionSettings from '@/components/reader-compression-settings.vue';
 import { Check } from '@element-plus/icons-vue';
 
 const coverArr = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
