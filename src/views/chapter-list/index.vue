@@ -1,5 +1,6 @@
 <template>
-  <div class="chapter-list">
+  <div class="chapter-list"
+    v-list-swipe="{ page, pageSize: activePageSize, total: count, disabled: loading || config.viewType === 'list', pageChange: page_change }">
     <!-- 章节列表 -->
     <BatchToolbar
       :batch="batch"
@@ -32,7 +33,7 @@
     <media-pager
       ref="pager"
       :page="page"
-      :page-size="browse.chapterListPageSize"
+      :page-size="activePageSize"
       :count="count"
       :page-size-config="browse.chapterListPageSizes"
       @page-change="page_change" />
@@ -69,6 +70,7 @@ let count = ref(-1);
 let list = ref([]);
 let chapterInfo = ref<chapterType>(chapterInit);
 let loading = ref(false);
+const activePageSize = ref(browse.chapterListPageSize);
 let rightSidebarVisible = ref(false);
 
 let mangaId = route.query.mangaId;
@@ -112,54 +114,7 @@ watch(
 
 onMounted(() => {
   load();
-  touch_page_change();
 });
-
-function touch_page_change() {
-  const listDom = document.querySelector('.touch-dom');
-  if (listDom === null) return;
-
-  // 获取手指初始坐标和盒子的原来位置
-  var startX = 0;
-  // 获取盒子原来的位置
-  var x = 0;
-  var moveX = 0;
-
-  listDom.addEventListener('touchstart', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 得到初始的手指坐标
-    startX = e.targetTouches[0].pageX;
-    // 获取盒子坐标
-    x = this.offsetLeft;
-  });
-
-  listDom.addEventListener('touchmove', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 手指的移动距离= 手指移动之后的坐标 - 手指初始的坐标
-    moveX = e.targetTouches[0].pageX - startX;
-    // 移动盒子，盒子原来的位置+手指移动的距离
-    this.style.left = x + moveX + 'px';
-    // 阻止屏幕滚动行为
-    e.preventDefault();
-  });
-
-  listDom.addEventListener('touchend', function (this: HTMLDivElement, e) {
-    if (config.viewType === 'list') return;
-    this.style.left = '0';
-
-    // 向左滑动,向右翻页
-    if (moveX < -100 && page.value < count.value) {
-      page_change(page.value + 1, browse.chapterListPageSize);
-    }
-
-    // 向右滑动,向左翻页
-    if (moveX > 100 && page.value > 1) {
-      page_change(page.value - 1, browse.chapterListPageSize);
-    }
-
-    moveX = 0;
-  });
-}
 
 function go_browse(chapter: any) {
   if (chapter?.latest) {
@@ -204,6 +159,7 @@ async function page_change(pageParams = 1, pageSize: number = browse.chapterList
   if (pageParams < 1) return;
 
   // 获取页码
+  activePageSize.value = pageSize;
   page.value = pageParams;
   // 加载骨架屏
   loading.value = true;
@@ -239,9 +195,9 @@ const batch = useBatchSelection()
 
 function refreshBatch() {
   return refreshBatchPage(
-    (p) => page_change(p, browse.chapterListPageSize),
+    (p) => page_change(p, activePageSize.value),
     page.value,
-    () => Math.ceil(count.value / browse.chapterListPageSize),
+    () => Math.ceil(count.value / activePageSize.value),
   )
 }
 </script>

@@ -1,5 +1,6 @@
 <template>
-  <div class="ta-search-page">
+  <div class="ta-search-page"
+    v-list-swipe="{ page, pageSize: activePageSize || defaultPageSize, total: count, disabled: loading || !batchKeyword || keyword.trim() !== batchKeyword, pageChange: page_change }">
     <div class="ta-page-head"><h1>搜索</h1></div>
 
     <t-tabs-switcher

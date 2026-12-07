@@ -1,5 +1,6 @@
 <template>
-  <div class="ta-collect">
+  <div class="ta-collect"
+    v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
     <div class="ta-page-head"><h1>收藏</h1></div>
 
     <t-tabs-switcher

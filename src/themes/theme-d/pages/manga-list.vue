@@ -1,5 +1,6 @@
 <template>
-  <div class="td-manga-list">
+  <div class="td-manga-list"
+    v-list-swipe="{ page, pageSize, total: total, disabled: loading, pageChange: pageChange }">
     <!-- 顶部工具条:标题 + 筛选按钮 -->
     <div ref="headerRef" class="td-toolbar">
       <div class="td-toolbar-head">

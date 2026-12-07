@@ -1,5 +1,6 @@
 <template>
-	<div class="tb-page">
+	<div class="tb-page"
+		v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
 		<div class="tb-page-head"><h1>书签</h1></div>
 		<BatchToolbar :batch="batch" kind="bookmark" :rows="list" :disabled="loading" :refresh="refreshBatch" />
 		<div class="touch-dom">

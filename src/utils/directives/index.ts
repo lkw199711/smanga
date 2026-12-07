@@ -2,12 +2,14 @@ import { App } from 'vue';
 import pullRefresh from './pullRefresh';
 import longPress from './longPress';
 import batchItem from './batchItem';
+import listSwipe from './listSwipe';
 
 // 指令集合
 const directives = {
   pullRefresh,
   longPress,
   batchItem,
+  listSwipe,
 };
 
 // 批量注册指令

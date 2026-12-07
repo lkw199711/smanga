@@ -1,5 +1,6 @@
 <template>
-  <div class="tb-page tb-manga-list">
+  <div class="tb-page tb-manga-list"
+    v-list-swipe="{ page, pageSize, total: total, disabled: loading, pageChange: pageChange }">
     <div ref="headerRef" class="tb-toolbar">
       <div class="tb-toolbar-title">
         <h1>{{ mediaName || '漫画列表' }}</h1>

@@ -1,5 +1,6 @@
 <template>
-  <div class="history-list">
+  <div class="history-list"
+    v-list-swipe="{ page, pageSize: batchPageSize, total: count, disabled: loading || config.viewType === 'list', pageChange: page_change }">
     <!-- 列表 -->
     <BatchToolbar :batch="batch" kind="history" :rows="list" :disabled="loading" :refresh="refreshBatch" />
     <div class="touch-dom">
@@ -16,7 +17,7 @@
     </div>
 
     <!--分页组件-->
-    <media-pager ref="pager" :page="page" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
+    <media-pager ref="pager" :page="page" :page-size="batchPageSize" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
 
     <!--功能菜单-->
     <right-sidebar v-model:rightSidebarVisible="rightSidebarVisible" :chapterInfo="chapterInfo" @reload="page_change" />
@@ -124,57 +125,8 @@ function context_menu(info: any) {
   rightSidebarVisible.value = true;
 }
 
-function touch_page_change() {
-
-  const listDom = document.querySelector('.touch-dom');
-  if (listDom === null) return;
-
-  // 获取手指初始坐标和盒子的原来位置
-  var startX = 0;
-  // 获取盒子原来的位置
-  var x = 0;
-  var moveX = 0;
-
-  listDom.addEventListener('touchstart', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 得到初始的手指坐标
-    startX = e.targetTouches[0].pageX;
-    // 获取盒子坐标
-    x = this.offsetLeft;
-  })
-
-  listDom.addEventListener('touchmove', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 手指的移动距离= 手指移动之后的坐标 - 手指初始的坐标
-    moveX = e.targetTouches[0].pageX - startX;
-    // 移动盒子，盒子原来的位置+手指移动的距离
-    this.style.left = x + moveX + 'px';
-    // 阻止屏幕滚动行为
-    e.preventDefault();
-  })
-
-  listDom.addEventListener('touchend', function (this: HTMLDivElement, e) {
-    if (config.viewType === 'list') return;
-    this.style.left = '0';
-
-    // 向左滑动,向右翻页
-    if (moveX < -100 && page.value < count.value) {
-      page_change(page.value + 1, browse.chapterListPageSize);
-    }
-
-    // 向右滑动,向左翻页
-    if (moveX > 100 && page.value > 1) {
-      page_change(page.value - 1, browse.chapterListPageSize);
-    }
-
-
-    moveX = 0;
-  })
-}
-
 onMounted(() => {
   page_change();
-  touch_page_change();
 })
 
 const batch = useBatchSelection()

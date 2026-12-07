@@ -1,5 +1,6 @@
 <template>
-	<div class="ta-history">
+	<div class="ta-history"
+		v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
 		<div class="ta-page-head"><h1>历史记录</h1></div>
 		<BatchToolbar :batch="batch" kind="history" :rows="list" :disabled="loading" :refresh="refreshBatch" />
 		<div class="touch-dom">
