@@ -94,6 +94,11 @@
       </div>
     </div>
 
+    <div class="ta-card ta-card-section">
+      <h2 class="ta-section-title">{{ $t('option.imageCompressionTitle') }}</h2>
+      <reader-compression-settings />
+    </div>
+
     <!-- 队列设置 -->
     <div class="ta-card ta-card-section">
       <h2 class="ta-section-title">队列设置 <span class="ta-form-hint">(修改并发数需重启生效)</span></h2>
@@ -215,6 +220,7 @@
 import { reactive, onMounted } from 'vue'
 import { showThemeAlert } from '@/themes/components/theme-alert'
 import serveSettingApi from '@/api/serve-setting'
+import ReaderCompressionSettings from '@/components/reader-compression-settings.vue'
 
 const form = reactive({
   scan: { engine: 'template-v2' as string, interval: '', mediaPosterInterval: '', reloadCover: 0, ignoreHiddenFiles: 0, createMediaPoster: 0 },

@@ -26,6 +26,7 @@ import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
 import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
+import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
 
 const route = useRoute();
@@ -86,6 +87,7 @@ async function system_init() {
 
 	const token = Cookies.getToken();
 	if (token && token === initializedToken) return;
+	if (token) void refreshReaderCompressionAvailability();
 
 	// 获取用户设置
 	const loaded = await get_setting();
@@ -152,7 +154,7 @@ async function get_setting() {
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
-		readImageQuality: configValue.userConfig?.readImageQuality ?? configValue.readImageQuality ?? 'original',
+		readImageQuality: readerImagePreference(configValue.userConfig?.readImageQuality ?? configValue.readImageQuality),
 	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 

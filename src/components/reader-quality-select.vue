@@ -2,6 +2,7 @@
 	<label class="reader-quality-select">
 		<span v-if="!hideLabel">{{ $t(labelKey) }}</span>
 		<select :aria-label="$t(labelKey)" :value="profile" :disabled="!preference && unavailable" @change="changeProfile">
+			<option v-if="preference" value="default">{{ $t('option.followServerImageQuality') }}</option>
 			<option v-for="quality in readerImageProfiles" :key="quality" :value="quality">
 				{{ $t(`option.imageQualityProfiles.${quality}`) }}
 			</option>
@@ -15,24 +16,25 @@ import { computed, onMounted } from 'vue';
 import { userConfig } from '@/store';
 import {
 	readerCompressionAvailable,
+	isReaderImageProfile,
 	readerImageProfile,
+	readerImagePreference,
 	readerImageProfiles,
 	readerImageQualityOverride,
 	refreshReaderCompressionAvailability,
-	type ReaderImageProfile,
 } from '@/utils/reader-image-quality';
 
 const props = defineProps<{ preference?: boolean; hideLabel?: boolean }>();
 const emit = defineEmits<{ change: [] }>();
 const labelKey = computed(() => props.preference ? 'option.defaultImageQuality' : 'option.imageQuality');
 const unavailable = computed(() => readerCompressionAvailable.value === false);
-const profile = computed(() => props.preference ? userConfig.readImageQuality : readerImageProfile.value);
+const profile = computed(() => props.preference ? readerImagePreference(userConfig.readImageQuality) : readerImageProfile.value);
 
 function changeProfile(event: Event) {
-	const next = (event.target as HTMLSelectElement).value as ReaderImageProfile;
-	if (!readerImageProfiles.includes(next)) return;
-	if (props.preference) userConfig.readImageQuality = next;
-	else readerImageQualityOverride.value = next;
+	const next = (event.target as HTMLSelectElement).value;
+	if (props.preference) userConfig.readImageQuality = readerImagePreference(next);
+	else if (isReaderImageProfile(next)) readerImageQualityOverride.value = next;
+	else return;
 	emit('change');
 }
 
