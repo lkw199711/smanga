@@ -218,10 +218,11 @@ export function useAutoPageSize(
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
 		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const configuredReserve = Number(toValue(options.bottomReserve))
-		// The mobile pager has a 4rem top margin and 3.6rem compact controls.
+		// The mobile pager has a 4rem top margin and 3.6rem controls that can wrap at small widths.
+		const pagerReserve = mobile ? (elementWidth < rootFontSize * 34 ? 11.6 : 7.6) : 10
 		const bottomReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
 			? configuredReserve
-			: rootFontSize * (mobile ? 7.6 : 10)
+			: rootFontSize * pagerReserve
 		// The mobile layouts already reserve scrolling space below the fixed navigation.
 		const usableHeight = Math.max(largestItemHeight, layoutHeight - bottomReserve)
 		const rows = Math.max(

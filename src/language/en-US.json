@@ -1,5 +1,15 @@
 {
   "404": "The file you requested does not exist",
+  "pagination": {
+    "label": "Pagination",
+    "previous": "Prev",
+    "next": "Next",
+    "backBy": "Go back {count} pages",
+    "forwardBy": "Go forward {count} pages",
+    "pageNumber": "Page number",
+    "total": "{count} pages total",
+    "jump": "Go"
+  },
   "sidebar": {
     "media": "Media",
     "manage": "Management",

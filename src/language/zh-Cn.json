@@ -1,5 +1,15 @@
 {
   "404": "404，您请求的文件不存在!",
+  "pagination": {
+    "label": "分页",
+    "previous": "上一页",
+    "next": "下一页",
+    "backBy": "快退 {count} 页",
+    "forwardBy": "快进 {count} 页",
+    "pageNumber": "目标页码",
+    "total": "共 {count} 页",
+    "jump": "跳转"
+  },
   "sidebar": {
     "media": "媒体",
     "manage": "资源管理",
