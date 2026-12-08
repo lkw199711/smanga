@@ -1,5 +1,6 @@
 <template>
-  <div class="tm-tag-list-page">
+  <div class="tm-tag-list-page"
+    v-list-swipe="{ page, pageSize, total, disabled: !selectedTagIds.length || loading || !total, pageChange }">
     <div class="tm-tag-list-head">
       <h1>标签</h1>
       <span class="tm-tag-list-count" v-if="tags.length">共 {{ tags.length }} 个标签</span>
@@ -13,23 +14,19 @@
       </button>
     </div>
 
-    <!-- 标签过滤栏 -->
-    <div class="tm-tag-list-filter" v-if="tags.length">
-      <TagFilterBar
-        :tags="tags"
-        v-model="selectedTagIds"
-        @change="onFilterChange"
-      />
+    <div ref="headerRef" class="tm-tag-list-header">
+      <div class="tm-tag-list-filter" v-if="tags.length">
+        <TagFilterBar :tags="tags" v-model="selectedTagIds" />
+      </div>
+      <div class="tm-tag-list-result-head" v-if="selectedTagIds.length">
+        <span>筛选结果 ({{ total }})</span>
+        <SortSelector v-model="orderBy" model="manga" />
+      </div>
     </div>
 
-    <!-- 漫画结果网格 -->
-    <div class="tm-tag-list-results" v-if="selectedTagIds.length > 0">
-      <div class="tm-tag-list-result-head">
-        <span>筛选结果 ({{ total }})</span>
-        <SortSelector v-model="orderBy" model="manga" @update:model-value="onSortChange" />
-      </div>
-
+    <div class="tm-tag-list-results">
       <BatchToolbar
+        v-if="selectedTagIds.length"
         :batch="batch"
         kind="manga"
         :rows="mangaList"
@@ -37,27 +34,26 @@
         :disabled="loading"
         :refresh="refreshBatch"
       />
-      <div class="tm-tag-list-grid" v-if="mangaList.length">
+      <div ref="gridRef" class="tm-tag-list-grid">
         <MangaCard
-          v-for="item in mangaList" v-batch-item="batch.item('manga', item)"
+          v-for="item in visibleManga" v-batch-item="batch.item('manga', item)"
           :key="item.mangaId"
           :item="item"
           :variant="cardVariant"
           @click="goManga(item)"
-          @contextmenu="onContextmenu(item, $event)"
+          @contextmenu="onContextmenu(item)"
         />
       </div>
 
-      <div class="tm-tag-list-empty" v-if="!loading && mangaList.length === 0">
+      <ListSkeleton v-if="selectedTagIds.length && loading" />
+      <div class="tm-tag-list-empty" v-if="selectedTagIds.length && !loading && mangaList.length === 0">
         该标签下暂无漫画
       </div>
-
-      <!-- 分页 -->
-      <div class="tm-tag-list-pager" v-if="total > pageSize">
-        <button :disabled="page <= 1" @click="goPage(page - 1)">上一页</button>
-        <span>第 {{ page }} / {{ Math.ceil(total / pageSize) }} 页</span>
-        <button :disabled="page >= Math.ceil(total / pageSize)" @click="goPage(page + 1)">下一页</button>
-      </div>
+      <MediaPager
+        v-if="selectedTagIds.length && !loading && total > 0"
+        :page="page" :page-size="pageSize" :count="total" :page-size-config="pageSizes"
+        @page-change="pageChange"
+      />
     </div>
 
     <!-- 空标签状态 -->
@@ -125,9 +121,13 @@
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import { ref, onMounted, computed, nextTick } from 'vue'
+import { ref, onMounted, computed, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import tagApi from '@/api/tag'
+import ListSkeleton from '@/components/list-skeleton.vue'
+import MediaPager from '@/components/media-pager.vue'
+import { useListPage } from '@/themes/composables/use-list-page'
+import { themeListKeys } from '@/themes/stores/list-state'
 import TagFilterBar from '@/themes/components/tag-filter-bar.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import SortSelector from '@/themes/components/sort-selector.vue'
@@ -142,12 +142,24 @@ const router = useRouter()
 
 const tags = ref<TagItem[]>([])
 const selectedTagIds = ref<number[]>([])
-const mangaList = ref<any[]>([])
-const total = ref(0)
-const page = ref(1)
-const pageSize = 24
+const gridRef = ref<HTMLElement | null>(null)
+const headerRef = ref<HTMLElement | null>(null)
 const orderBy = ref('')
-const loading = ref(false)
+const tagIds = computed(() => selectedTagIds.value.join(','))
+const { list: mangaList, count: total, page, pageSize, pageSizes, loading, pageChange, reset } = useListPage({
+  kind: 'manga',
+  cacheKey: themeListKeys.route('tag-list'),
+  container: gridRef,
+  layoutHeader: headerRef,
+  useItemEstimate: true,
+  immediate: false,
+  loader: async ({ page, pageSize }) => {
+    if (!tagIds.value) return { list: [], count: 0 }
+    return tagApi.get_manga_by_tags(tagIds.value, page, pageSize, orderBy.value)
+  },
+})
+watch([tagIds, orderBy], ([ids], [previousIds]) => reset(ids !== previousIds))
+const visibleManga = computed(() => selectedTagIds.value.length ? mangaList.value : [])
 const createDialogVisible = ref(false)
 const creating = ref(false)
 const tagNameInput = ref<HTMLInputElement | null>(null)
@@ -164,8 +176,8 @@ const cardVariant = computed(() => {
 
 async function loadTags() {
   try {
-    const res = await tagApi.get(1, 200)
-    tags.value = (res?.list || []).map((t: any) => ({
+    const list = await tagApi.get_nopage()
+    tags.value = (list || []).map((t: any) => ({
       tagId: t.tagId,
       tagName: t.tagName,
       tagColor: t.tagColor || '#6366f1',
@@ -212,62 +224,18 @@ async function createTag() {
   }
 }
 
-function onFilterChange(ids: number[]) {
-  page.value = 1
-  loadManga()
-}
-
-function onSortChange() {
-  page.value = 1
-  loadManga()
-}
-
-async function loadManga() {
-  if (selectedTagIds.value.length === 0) {
-    mangaList.value = []
-    total.value = 0
-    return
-  }
-  loading.value = true
-  try {
-    const res = await tagApi.get_manga_by_tags(
-      selectedTagIds.value.join(','),
-      page.value,
-      pageSize,
-      orderBy.value
-    )
-    mangaList.value = res?.list || []
-    total.value = res?.count || 0
-  } catch {
-    mangaList.value = []
-    total.value = 0
-  } finally {
-    loading.value = false
-  }
-}
-
-function goPage(p: number) {
-  page.value = p
-  loadManga()
-}
-
 function goManga(item: any) {
   router.push(`/t/manga/${item.mangaId}`)
 }
 
-function onContextmenu(item: any, event: MouseEvent) {
+function onContextmenu(item: any) {
   openThemeActionSheet('manga', item)
 }
 
 const batch = useBatchSelection()
 
 function refreshBatch() {
-  return refreshBatchPage(loadBatchPage, page.value, () => Math.ceil(total.value / pageSize))
-}
-
-function loadBatchPage(nextPage: number) {
-  page.value = nextPage
-  return loadManga()
+  return refreshBatchPage(pageChange, page.value, () => Math.ceil(total.value / pageSize.value))
 }
 </script>
 
@@ -339,37 +307,6 @@ function loadBatchPage(nextPage: number) {
   padding: 6rem 2rem;
   color: var(--sd-text-secondary, #9ca3af);
   font-size: 1.4rem;
-}
-
-.tm-tag-list-pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.6rem;
-  margin-top: 2.4rem;
-  font-size: 1.3rem;
-  color: var(--sd-text-secondary, #6b7280);
-}
-
-.tm-tag-list-pager button {
-  padding: 0.6rem 1.4rem;
-  font-size: 1.3rem;
-  border: 1px solid var(--sd-border, #eaeaea);
-  border-radius: 0.8rem;
-  background: var(--sd-bg2, #fff);
-  color: var(--sd-text, #374151);
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.tm-tag-list-pager button:hover:not(:disabled) {
-  border-color: var(--sd-primary, #2563eb);
-  color: var(--sd-primary, #2563eb);
-}
-
-.tm-tag-list-pager button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
 }
 
 .tm-tag-create-overlay {

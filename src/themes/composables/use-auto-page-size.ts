@@ -15,10 +15,14 @@ export interface AutoPageSizeOptions {
 	kind?: MaybeRefOrGetter<PageSizeKind>
 	/** Header before any conditional controls above the list on mobile. */
 	mobileHeader?: Ref<HTMLElement | null>
+	/** Header used as a stable anchor even if tools above the list mount later. */
+	layoutHeader?: Ref<HTMLElement | null>
 	/** Space kept for the pager below the list, in CSS pixels. */
 	bottomReserve?: MaybeRefOrGetter<number>
 	/** Expected row height used before real list data exists. */
 	estimatedItemHeight?: MaybeRefOrGetter<number>
+	/** The card/list styles define the row height independently of loaded data. */
+	useItemEstimate?: boolean
 	maxPageSize?: number
 }
 
@@ -168,7 +172,7 @@ export function useAutoPageSize(
 			return
 		}
 
-		const children = Array.from(element.children).filter(
+		const children = options.useItemEstimate ? [] : Array.from(element.children).filter(
 			(child): child is HTMLElement =>
 				child instanceof HTMLElement && getComputedStyle(child).display !== 'none',
 		)
@@ -197,9 +201,10 @@ export function useAutoPageSize(
 			? Math.max(1, Math.min(...rects.map(rect => rect.width)))
 			: estimatedWidth
 		const configuredItemHeight = Number(toValue(options.estimatedItemHeight))
+		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const fallbackItemHeight = Number.isFinite(configuredItemHeight) && configuredItemHeight > 0
 			? configuredItemHeight
-			: 96
+			: options.useItemEstimate ? 9.6 * rootFontSize : 96
 		const safeHeight = kind === 'manga'
 			? Math.max(renderedHeight, renderedWidth * 4 / 3 + 82)
 			: Math.max(renderedHeight, fallbackItemHeight)
@@ -209,14 +214,14 @@ export function useAutoPageSize(
 		const mobile = window.innerWidth < 768 || hasVisibleMobileNav()
 		const viewportBottom = window.visualViewport?.height || window.innerHeight
 		const scrollPortRect = scrollPort?.getBoundingClientRect()
-		const headerRect = mobile ? options.mobileHeader?.value?.getBoundingClientRect() : undefined
+		const header = options.layoutHeader?.value ?? (mobile ? options.mobileHeader?.value : undefined)
+		const headerRect = header?.getBoundingClientRect()
 		const contentTop = headerRect?.bottom ?? element.getBoundingClientRect().top
 		// Use the top at rest so scrolling or mounting the batch toolbar cannot resize a mobile page.
-		const scrollOffset = mobile ? (scrollPort?.scrollTop ?? window.scrollY) : 0
+		const scrollOffset = mobile || header ? (scrollPort?.scrollTop ?? window.scrollY) : 0
 		const layoutTop = Math.max(contentTop + scrollOffset, scrollPortRect?.top || 0)
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
-		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const configuredReserve = Number(toValue(options.bottomReserve))
 		// The mobile pager has a 4rem top margin and 3.6rem controls that can wrap at small widths.
 		const pagerReserve = mobile ? (elementWidth < rootFontSize * 34 ? 11.6 : 7.6) : 10
@@ -250,14 +255,14 @@ export function useAutoPageSize(
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver = new ResizeObserver(() => scheduleMeasure(120))
 			resizeObserver.observe(element)
-			const mobileHeader = options.mobileHeader?.value
-			if (mobileHeader) resizeObserver.observe(mobileHeader)
+			const header = options.layoutHeader?.value ?? options.mobileHeader?.value
+			if (header) resizeObserver.observe(header)
 			if (observedScrollPort && observedScrollPort !== element) {
 				resizeObserver.observe(observedScrollPort)
 			}
 		}
 
-		if (typeof MutationObserver !== 'undefined') {
+		if (!options.useItemEstimate && typeof MutationObserver !== 'undefined') {
 			mutationObserver = new MutationObserver(() => scheduleMeasure(0))
 			mutationObserver.observe(element, { childList: true, subtree: true })
 		}
@@ -268,7 +273,11 @@ export function useAutoPageSize(
 		scheduleMeasure(120)
 	}
 
-	watch([container, () => options.mobileHeader?.value], () => nextTick(connectObservers), { flush: 'post' })
+	watch(
+		[container, () => options.layoutHeader?.value ?? options.mobileHeader?.value],
+		() => nextTick(connectObservers),
+		{ flush: 'post' },
+	)
 	watch(
 		() => [
 			currentKind(options.kind),
