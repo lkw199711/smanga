@@ -14,6 +14,12 @@ import LegacyCollect from '@/views/collect/index.vue'
 import LegacyTagList from '@/views/tag-list/index.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
+import CoverSettings from '@/components/cover-compression-settings.vue'
+import ReaderSettings from '@/components/reader-compression-settings.vue'
+import ReaderQuality from '@/components/reader-quality-select.vue'
+import ReaderImage from '@/themes/components/reader-image.vue'
+import { estimateCompressionSize } from '@/utils/compression-estimate'
+import { applyCoverCompressionConfig, coverCompression } from '@/utils/cover-compression'
 
 const fixtureManga = { mangaId: 1, mangaName: 'Shared manga', mangaCover: 'manga.webp', updateTime: '2025-01-01' }
 const fixtureChapter = { chapterId: 1, chapterName: 'Shared chapter', chapterCover: 'chapter.webp', updateTime: '2025-02-01' }
@@ -26,6 +32,10 @@ const Library = {
 const pages: Record<string, Component> = {
   tags: TagList, a: CollectA, b: CollectB, d: CollectD, library: Library,
   legacy: LegacyCollect, legacyTags: LegacyTagList,
+  coverSettings: CoverSettings,
+  readerAdmin: ReaderSettings,
+  reader: { render: () => h('div', [h(ReaderQuality), h(ReaderImage, { file: 'chapter-page.png', lazy: false })]) },
+  readerPreferences: { render: () => h('div', [h(ReaderQuality, { preference: true }), h(ReaderImage, { file: 'chapter-page.png', lazy: false })]) },
 }
 const current = ref('library')
 const router = createRouter({
@@ -55,5 +65,11 @@ Object.assign(window, {
   },
   reverseChapterOrder() {
     userConfig.chapterOrder = 'nameDesc'
+  },
+  estimateCompressionSize,
+  bumpCoverEpoch() {
+    if (coverCompression.value) {
+      applyCoverCompressionConfig({ ...coverCompression.value, cacheEpoch: coverCompression.value.cacheEpoch + 1 })
+    }
   },
 })

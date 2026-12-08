@@ -26,6 +26,7 @@ import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
 import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
+import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
 
@@ -86,8 +87,8 @@ async function system_init() {
 	if (['/', '/init', '/login', '/t/login', '/register'].includes(route.path)) return
 
 	const token = Cookies.getToken();
+	if (token) void refreshReaderCompressionAvailability(token !== initializedToken);
 	if (token && token === initializedToken) return;
-	if (token) void refreshReaderCompressionAvailability();
 
 	// 获取用户设置
 	const loaded = await get_setting();
@@ -99,6 +100,14 @@ async function system_init() {
 }
 
 let initializedToken = '';
+
+function refreshCompressionOnFocus() {
+	if (document.visibilityState === 'visible' && Cookies.getToken()) {
+		void refreshReaderCompressionAvailability(true);
+	}
+}
+document.addEventListener('visibilitychange', refreshCompressionOnFocus);
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshCompressionOnFocus));
 
 function init_platform() {
 	// APK 的 WebView 在页面脚本加载前已设置 User-Agent；javaObj 可能稍后才注入。
@@ -155,6 +164,8 @@ async function get_setting() {
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
 		readImageQuality: readerImagePreference(configValue.userConfig?.readImageQuality ?? configValue.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig?.readImageCustomWidth ?? configValue.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig?.readImageCustomQuality ?? configValue.readImageCustomQuality),
 	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 

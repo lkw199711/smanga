@@ -40,15 +40,60 @@ async function eventually(check, message) {
 }
 
 function fixtureServer(outDir, requests) {
+  const config = {
+    coverCompress: { enabled: 1, profile: 'balanced', maxWidth: 480, maxHeight: 720, quality: 75, cacheEnabled: 1, cacheMaxMB: 1024, cacheEpoch: 1 },
+    imageCompress: { enabled: 1, defaultProfile: 'balanced', customWidth: 1200, customQuality: 75 },
+  }
+  let operation
+  let polled = 0
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const endpoint = url.pathname.replace(/^\/api\//, '')
     if (url.pathname.startsWith('/api/')) {
       const params = Object.fromEntries(url.searchParams)
-      requests.push({ endpoint, ...params })
-      if (endpoint.startsWith('image/cover/')) {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : undefined
+      requests.push({ endpoint, ...params, body, method: request.method })
+      const json = (data, status = 200) => response.writeHead(status, {
+        'content-type': 'application/json',
+      }).end(JSON.stringify({ code: status, data }))
+      if (endpoint === 'image' || endpoint.startsWith('image/cover/')) {
         response.writeHead(200, { 'content-type': 'image/png' }).end(pixel)
         return
+      }
+      if (endpoint === 'serve-config') {
+        if (request.method === 'PUT') {
+          const [section, field] = body.key.split('.')
+          if (field) config[section][field] = body.value
+          else Object.assign(config[section], body.value)
+        }
+        return json(config)
+      }
+      if (endpoint === 'serve-config/cover-cache/refresh') {
+        config.coverCompress.cacheEpoch++
+        polled = 0
+        operation = {
+          running: true, mode: body.mode, total: 3, processed: 0, replaced: 0, skipped: 0, failed: 0,
+          startedAt: new Date().toISOString(), finishedAt: null, cacheEpoch: config.coverCompress.cacheEpoch,
+        }
+        return json(operation, 202)
+      }
+      if (endpoint === 'serve-config/cover-cache/status') {
+        if (operation?.running && ++polled > 1) {
+          operation = { ...operation, running: false, processed: 3, replaced: 3, finishedAt: new Date().toISOString() }
+        }
+        return json(operation || { running: false, mode: null })
+      }
+      if (endpoint === 'image/cover-preview') {
+        const dataUrl = 'data:image/png;base64,' + pixel.toString('base64')
+        return json({
+          mangaId: body.sampleOffset + 1, mangaName: 'Cover sample ' + (body.sampleOffset + 1),
+          total: 2, sampleOffset: body.sampleOffset,
+          originalWidth: 800, originalHeight: 1200, originalBytes: 89123, originalFormat: 'png', originalDataUrl: dataUrl,
+          compressedWidth: body.maxWidth, compressedHeight: body.maxHeight, compressedBytes: 34012,
+          compressedFormat: 'webp', compressedDataUrl: dataUrl, fallbackOriginal: false,
+        })
       }
       const page = Number(params.page || 1)
       const size = Number(params.pageSize || 10)
@@ -128,7 +173,7 @@ async function connectDebugger(browser, profile) {
   return { send, evaluate, close: () => socket.close() }
 }
 
-test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
+test('list pages and image compression in Chrome', { timeout: 120_000 }, async t => {
   const executable = chromePath()
   assert.ok(executable, 'Set CHROME_PATH to Chrome, Chromium, or Edge')
   const temp = await mkdtemp(join(tmpdir(), 'smanga-browser-'))
@@ -168,6 +213,11 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
     const evaluateUntil = (expression, message) => eventually(() => evaluate(expression), message)
     const show = name => evaluate('window.showPage(' + JSON.stringify(name) + ')')
     const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
+    const change = (selector, value, event = 'input') => evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)})
+      node.value = ${JSON.stringify(value)}
+      node.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true }))
+    })()`)
     const calls = endpoint => requests.filter(request => request.endpoint === endpoint)
     const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', {
       width, height, deviceScaleFactor: 1, mobile: width < 768,
@@ -247,6 +297,72 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       await click('.el-check-tag:nth-child(2)')
       await eventually(() => calls('tags-manga').at(-1)?.tagIds === '1,2', 'Legacy tag selection did not load')
       assert.equal(calls('tags-manga').at(-1).page, '1')
+    })
+
+    await t.test('estimates image size by pixel area and quality in the production module', async () => {
+      const balanced = await evaluate('window.estimateCompressionSize(480, 75, 720)')
+      const compact = await evaluate('window.estimateCompressionSize(360, 65, 540)')
+      const high = await evaluate('window.estimateCompressionSize(600, 85, 900)')
+      const reader = await evaluate('window.estimateCompressionSize(1200, 75)')
+      const fourfold = await evaluate('window.estimateCompressionSize(960, 75, 1440)')
+      assert.ok(compact.maxKB < balanced.maxKB && balanced.maxKB < high.maxKB)
+      assert.ok(Math.abs(fourfold.maxKB / balanced.maxKB - 4) < 0.1)
+      assert.ok(balanced.minKB >= 25 && balanced.maxKB <= 65)
+      assert.ok(reader.minKB >= 90 && reader.maxKB <= 260)
+    })
+
+    await t.test('validates custom cover settings, previews unsaved values and polls replacement progress', async () => {
+      await show('coverSettings')
+      const select = '.cover-compression-settings select'
+      await evaluateUntil(`document.querySelector('${select}')?.value === 'balanced' && !document.querySelector('fieldset')?.disabled`, 'Cover settings did not load')
+      await change(select, 'custom', 'change')
+      const width = '.compression-size-inputs input[min="160"]'
+      await change(width, '159')
+      assert.ok(await evaluate('document.querySelector(".cover-compression-settings button[type=submit]").disabled'))
+      await change(width, '520')
+      await click('.cover-actions button:first-child')
+      await evaluateUntil('document.querySelectorAll(".cover-preview-grid img").length === 2', 'Cover preview did not render')
+      assert.equal(calls('image/cover-preview').at(-1).body.maxWidth, 520)
+      assert.equal(calls('serve-config').filter(call => call.method === 'PUT').length, 0)
+      await click('.cover-actions button:nth-child(2)')
+      await evaluateUntil('document.querySelector(".cover-preview-grid")?.parentElement.getAttribute("aria-label") === "Cover sample 2"', 'Cover sample did not change')
+      await click('.cover-compression-settings button[type=submit]')
+      await eventually(() => calls('serve-config').some(call => call.method === 'PUT' && call.body.value.maxWidth === 520), 'Cover custom settings were not saved')
+      await evaluateUntil('!document.querySelector(".cover-replace").disabled', 'Cover settings did not finish saving')
+      await click('.cover-replace')
+      await evaluateUntil('document.querySelector(".cover-progress progress")?.value === 3', 'Replacement progress never finished')
+      const coversBefore = calls('image/cover/manga/1').length
+      await show('library')
+      await eventually(() => calls('image/cover/manga/1').length === coversBefore + 1, 'Cover settings did not invalidate the old cache')
+      await evaluateUntil('Boolean(document.querySelector(".test-library .t-manga-card__cover[style*=blob]"))', 'New cover did not load')
+      await evaluate('window.bumpCoverEpoch()')
+      await eventually(() => calls('image/cover/manga/1').length === coversBefore + 2, 'Epoch alone did not invalidate the cache')
+    })
+
+    await t.test('applies custom server, user, and temporary reader settings without mixing cache entries', async () => {
+      await show('readerAdmin')
+      await evaluateUntil('!document.querySelector(".reader-compression-settings").disabled', 'Reader settings did not load')
+      await change('.reader-compression-settings select', 'custom', 'change')
+      await change('.compression-size-inputs input[min="400"]', '900')
+      await click('.reader-custom button')
+      await eventually(() => calls('serve-config').some(call => call.method === 'PUT' && call.body.value.customWidth === 900), 'Reader server default was not saved')
+      await evaluateUntil('!document.querySelector(".reader-compression-settings").disabled', 'Reader settings did not finish saving')
+      await show('readerPreferences')
+      await eventually(() => calls('image').at(-1)?.body.width === 900, 'Reader did not inherit server dimensions')
+      await change('.reader-quality-select select', 'custom', 'change')
+      await change('.compression-size-inputs input[min="400"]', '399')
+      assert.ok(await evaluate('document.querySelector(".reader-custom button").disabled'))
+      await change('.compression-size-inputs input[min="400"]', '1000')
+      await click('.reader-custom button')
+      await eventually(() => calls('image').at(-1)?.body.width === 1000, 'Reader did not use the saved preference')
+      await show('reader')
+      const start = calls('image').length
+      await change('.compression-size-inputs input[min="40"]', '90')
+      await delay(100)
+      assert.equal(calls('image').length, start)
+      await click('.reader-custom button')
+      await eventually(() => calls('image').at(-1)?.body.quality === 90, 'Reader did not reload on quality-only change')
+      assert.equal(calls('image').at(-1).body.width, 1000)
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

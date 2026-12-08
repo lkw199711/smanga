@@ -152,7 +152,7 @@ import {ElMessage} from 'element-plus';
 import {useI18n} from 'vue-i18n';
 import imageApi from '@/api/image';
 import {isAbortError} from '@/utils/request-scheduler';
-import {readerImageProfile} from '@/utils/reader-image-quality';
+import {readerImageRequestOptions} from '@/utils/reader-image-quality';
 import {delay, window_go_top} from '@/utils';
 import {config, userConfig} from '@/store';
 import i18n from '@/i18n';
@@ -450,7 +450,7 @@ async function load_image(index: number, unshift = false) {
   const chapterId = Number(route.query.chapterId || route.params.chapterId);
   let res: string;
   try {
-    res = await imageApi.chapter_img(file, index + 1, chapterId, mangaId, readerImageProfile.value, signal);
+    res = await imageApi.chapter_img(file, index + 1, chapterId, mangaId, readerImageRequestOptions.value, signal);
   } catch (error) {
     if (isAbortError(error)) return false;
     throw error;
@@ -694,7 +694,7 @@ onUnmounted(() => {
   window.removeEventListener('touchend', handle_overscroll_touchend);
 });
 
-watch(readerImageProfile, () => {
+watch(readerImageRequestOptions, () => {
   if (!browseStore.imagePathList.length) return;
   flowRequests.abort();
   flowRequests = new AbortController();

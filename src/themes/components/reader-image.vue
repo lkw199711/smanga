@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import imageApi from '@/api/image'
 import placeholder from '@/assets/s-blue-high.png'
-import { readerImageProfile } from '@/utils/reader-image-quality'
+import { readerImageRequestOptions } from '@/utils/reader-image-quality'
 import { isAbortError } from '@/utils/request-scheduler'
 
 const props = withDefaults(
@@ -53,14 +53,14 @@ onBeforeUnmount(() => {
 })
 
 watch(
-	[() => props.file, readerImageProfile, visible],
-	async ([file, profile, canLoad], previous, onCleanup) => {
+	[() => props.file, readerImageRequestOptions, visible],
+	async ([file, options, canLoad], previous, onCleanup) => {
 		if (!file || file !== previous?.[0]) src.value = placeholder
 		if (!file || !canLoad) return
 		const request = new AbortController()
 		onCleanup(() => request.abort())
 		try {
-			const next = await imageApi.get({ file, profile, signal: request.signal })
+			const next = await imageApi.get({ file, ...options, signal: request.signal })
 			if (!request.signal.aborted) src.value = next || placeholder
 		} catch (error) {
 			if (!isAbortError(error)) throw error

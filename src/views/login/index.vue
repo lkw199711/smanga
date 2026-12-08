@@ -90,6 +90,7 @@ import { useI18n } from 'vue-i18n';
 import loginApi from '@/api/login';
 import userApi from '@/api/account';
 import useBrowseStore from '@/store/browse';
+import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
 const router = useRouter();
@@ -152,7 +153,7 @@ async function do_login() {
 }
 
 async function load_user_config() {
-	void refreshReaderCompressionAvailability();
+	void refreshReaderCompressionAvailability(true);
 	const res = await userApi.get_user_config();
 	let configValue = {} as any;
 
@@ -167,6 +168,8 @@ async function load_user_config() {
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
 		readImageQuality: readerImagePreference(configValue.userConfig?.readImageQuality ?? configValue.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig?.readImageCustomWidth ?? configValue.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig?.readImageCustomQuality ?? configValue.readImageCustomQuality),
 	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 

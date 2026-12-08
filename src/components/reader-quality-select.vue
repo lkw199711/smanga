@@ -1,23 +1,31 @@
 <template>
-	<label class="reader-quality-select">
+	<div class="reader-quality-select">
 		<span v-if="!hideLabel">{{ $t(labelKey) }}</span>
-		<select :aria-label="$t(labelKey)" :value="profile" :disabled="!preference && unavailable" @change="changeProfile">
+		<select :aria-label="$t(labelKey)" :value="draftProfile" :disabled="!preference && unavailable" @change="changeProfile">
 			<option v-if="preference" value="default">{{ $t('option.followServerImageQuality') }}</option>
 			<option v-for="quality in readerImageProfiles" :key="quality" :value="quality">
 				{{ $t(`option.imageQualityProfiles.${quality}`) }}
 			</option>
 		</select>
 		<small v-if="unavailable">{{ $t('option.imageQualityUnavailable') }}</small>
-	</label>
+		<div v-if="draftProfile === 'custom'" class="reader-custom">
+			<CompressionSizeFields v-model:width="width" v-model:quality="quality" />
+			<button type="button" :disabled="!valid || (!preference && unavailable)" @click="applyCustom">
+				{{ $t('option.compression.apply') }}
+			</button>
+		</div>
+	</div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import CompressionSizeFields from '@/components/compression-size-fields.vue';
+import { inIntegerRange } from '@/utils/compression-estimate';
 import { userConfig } from '@/store';
 import {
 	readerCompressionAvailable,
 	isReaderImageProfile,
-	readerImageProfile,
+	readerImageRequestOptions,
 	readerImagePreference,
 	readerImageProfiles,
 	readerImageQualityOverride,
@@ -28,13 +36,48 @@ const props = defineProps<{ preference?: boolean; hideLabel?: boolean }>();
 const emit = defineEmits<{ change: [] }>();
 const labelKey = computed(() => props.preference ? 'option.defaultImageQuality' : 'option.imageQuality');
 const unavailable = computed(() => readerCompressionAvailable.value === false);
-const profile = computed(() => props.preference ? readerImagePreference(userConfig.readImageQuality) : readerImageProfile.value);
+const profile = computed(() => props.preference
+	? readerImagePreference(userConfig.readImageQuality)
+	: readerImageRequestOptions.value.profile);
+const draftProfile = ref(profile.value);
+const width = ref(userConfig.readImageCustomWidth);
+const quality = ref(userConfig.readImageCustomQuality);
+const valid = computed(() => inIntegerRange(width.value, 400, 3200) && inIntegerRange(quality.value, 40, 95));
+
+function syncCustom() {
+	const effective = props.preference ? undefined : readerImageRequestOptions.value;
+	width.value = effective?.width ?? userConfig.readImageCustomWidth;
+	quality.value = effective?.quality ?? userConfig.readImageCustomQuality;
+}
+
+watch(profile, value => {
+	draftProfile.value = value;
+	syncCustom();
+});
+watch([() => userConfig.readImageCustomWidth, () => userConfig.readImageCustomQuality, readerImageRequestOptions], syncCustom, { immediate: true });
 
 function changeProfile(event: Event) {
 	const next = (event.target as HTMLSelectElement).value;
+	draftProfile.value = readerImagePreference(next);
+	if (next === 'custom') {
+		syncCustom();
+		return;
+	}
 	if (props.preference) userConfig.readImageQuality = readerImagePreference(next);
-	else if (isReaderImageProfile(next)) readerImageQualityOverride.value = next;
+	else if (isReaderImageProfile(next)) readerImageQualityOverride.value = { profile: next };
 	else return;
+	emit('change');
+}
+
+function applyCustom() {
+	if (!valid.value) return;
+	if (props.preference) {
+		userConfig.readImageCustomWidth = Number(width.value);
+		userConfig.readImageCustomQuality = Number(quality.value);
+		userConfig.readImageQuality = 'custom';
+	} else {
+		readerImageQualityOverride.value = { profile: 'custom', width: Number(width.value), quality: Number(quality.value) };
+	}
 	emit('change');
 }
 
@@ -61,5 +104,7 @@ onMounted(() => { void refreshReaderCompressionAvailability(); });
 	padding: 0.25rem 0.45rem;
 }
 
-.reader-quality-select small { flex-basis: 100%; }
+.reader-quality-select small, .reader-custom { flex-basis: 100%; }
+.reader-custom { display: grid; gap: 0.5rem; }
+.reader-custom button { justify-self: start; font: inherit; }
 </style>

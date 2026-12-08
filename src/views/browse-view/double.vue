@@ -90,7 +90,7 @@ import imageApi from '@/api/image';
 import useBrowse from '@/store/browse';
 import sBlue from '@/assets/s-blue-high.png';
 import { downloadReaderImage, preloadReaderImage } from './utils/reader-image';
-import { readerImageProfile } from '@/utils/reader-image-quality';
+import { readerImageRequestOptions } from '@/utils/reader-image-quality';
 import { usePagedReaderNavigation } from './composables/use-paged-reader-navigation';
 const { t } = i18n.global;
 
@@ -138,11 +138,11 @@ async function page_change(pageParams: number) {
   loading.value = true;
 
   try {
-    const profile = readerImageProfile.value;
+    const options = readerImageRequestOptions.value;
     const [nextSrc1, nextSrc2] = await Promise.all([
-      imageApi.get({file: pageImage, profile}),
+      imageApi.get({file: pageImage, ...options}),
       index + 1 < browseStore.imagePathList.length
-        ? imageApi.get({file: browseStore.imagePathList[index + 1], profile})
+        ? imageApi.get({file: browseStore.imagePathList[index + 1], ...options})
         : Promise.resolve(''),
     ]);
     await Promise.all([preloadReaderImage(nextSrc1), preloadReaderImage(nextSrc2)]);
@@ -307,7 +307,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => { pageRequestId++; });
-watch(readerImageProfile, () => page_change(page.value));
+watch(readerImageRequestOptions, () => page_change(page.value));
 
 // 订阅 control-panel 触发的阅读器操作
 watch(() => browseStore.readerActionTick.download, (v, ov) => { if (v > (ov || 0)) dwonload_image(); });

@@ -101,7 +101,7 @@ import imageApi from '@/api/image';
 import useBrowse from '@/store/browse';
 import sBlue from '@/assets/s-blue-high.png';
 import {downloadReaderImage, loadReaderImage, preloadReaderImage} from './utils/reader-image';
-import {readerImageProfile} from '@/utils/reader-image-quality';
+import {readerImageRequestOptions} from '@/utils/reader-image-quality';
 import {usePagedReaderNavigation} from './composables/use-paged-reader-navigation';
 const {t} = i18n.global;
 
@@ -147,7 +147,7 @@ async function page_change(pageParams: number) {
     if (nextSrc) {
       await preloadReaderImage(nextSrc);
     } else {
-      const sourceSrc = await imageApi.get({file: pageImage, profile: readerImageProfile.value});
+      const sourceSrc = await imageApi.get({file: pageImage, ...readerImageRequestOptions.value});
       const img = await loadReaderImage(sourceSrc);
       if (requestId !== pageRequestId) return;
 
@@ -299,7 +299,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => { pageRequestId++; });
-watch(readerImageProfile, () => {
+watch(readerImageRequestOptions, () => {
   browseStore.imageFileList = [];
   return page_change(page.value);
 });

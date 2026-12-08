@@ -1,4 +1,38 @@
 import { ajax } from './index';
+import type { CoverProfile } from '@/utils/cover-compression';
+
+export type CoverCacheMode = 'replace' | 'clear';
+export interface CoverCacheStatus {
+	running: boolean;
+	mode: CoverCacheMode | null;
+	total: number;
+	processed: number;
+	replaced: number;
+	skipped: number;
+	failed: number;
+	startedAt: string | null;
+	finishedAt: string | null;
+	cacheEpoch: number | null;
+	error: string | null;
+}
+
+export interface CoverPreview {
+	mangaId: number;
+	mangaName: string;
+	total: number;
+	sampleOffset: number;
+	originalWidth: number;
+	originalHeight: number;
+	originalBytes: number;
+	originalFormat: string;
+	originalDataUrl: string;
+	compressedWidth: number;
+	compressedHeight: number;
+	compressedBytes: number;
+	compressedFormat: string;
+	compressedDataUrl: string;
+	fallbackOriginal: boolean;
+}
 
 /**
  * @description: 服务器设置
@@ -25,6 +59,34 @@ const serveSettingApi = {
 		const http = await ajax.put('serve-config', { key: title + '.' + key, value });
 		const response = http.data;
 		return response.data;
+	},
+
+	async setSection(key: 'coverCompress' | 'imageCompress', value: Record<string, string | number | boolean>) {
+		const { data } = await ajax.put('serve-config', { key, value });
+		return data.data;
+	},
+
+	async coverCacheStatus(): Promise<CoverCacheStatus> {
+		const { data } = await ajax.get('serve-config/cover-cache/status');
+		return data.data;
+	},
+
+	async updateCoverCache(mode: CoverCacheMode): Promise<CoverCacheStatus> {
+		const { data } = await ajax.post('serve-config/cover-cache/refresh', { mode }, {
+			validateStatus: status => status === 202 || status === 409,
+		});
+		return data.data;
+	},
+
+	async previewCover(input: {
+		profile: CoverProfile;
+		maxWidth?: number;
+		maxHeight?: number;
+		quality?: number;
+		sampleOffset?: number;
+	}): Promise<CoverPreview> {
+		const { data } = await ajax.post('image/cover-preview', input);
+		return data.data;
 	},
 
 	/**

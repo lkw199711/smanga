@@ -84,6 +84,8 @@ export const userConfig = reactive({
 	// 翻页方向调转（触摸滑动与键盘导航）
 	pageTurningReverse: false,
 	readImageQuality: 'default' as ReaderImagePreference,
+	readImageCustomWidth: 1200,
+	readImageCustomQuality: 75,
 	// 显示页码
 	showPageNumber: true,
 	mangaPageSize: 0,

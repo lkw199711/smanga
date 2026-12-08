@@ -81,6 +81,7 @@
           <span class="ta-form-hint">KB</span>
           <button class="ta-btn-sm" @click="saveSetting('compress', 'poster', form.compress.poster)">确定</button>
         </div>
+        <small>{{ $t('option.compression.scanPosterNote') }}</small>
         <div class="ta-form-row">
           <span class="ta-form-label">文件保存时长</span>
           <input v-model.number="form.compress.saveDuration" class="ta-input" type="number" style="width:12rem" />
@@ -92,6 +93,11 @@
           <label class="ta-switch"><input type="checkbox" v-model="form.compress.sync" :true-value="1" :false-value="0" @change="saveSetting('compress', 'sync', form.compress.sync)" /><span class="ta-switch-slider"></span></label>
         </div>
       </div>
+    </div>
+
+    <div class="ta-card ta-card-section">
+      <h2 class="ta-section-title">{{ $t('option.compression.coverTitle') }}</h2>
+      <cover-compression-settings />
     </div>
 
     <div class="ta-card ta-card-section">
@@ -221,6 +227,7 @@ import { reactive, onMounted } from 'vue'
 import { showThemeAlert } from '@/themes/components/theme-alert'
 import serveSettingApi from '@/api/serve-setting'
 import ReaderCompressionSettings from '@/components/reader-compression-settings.vue'
+import CoverCompressionSettings from '@/components/cover-compression-settings.vue'
 
 const form = reactive({
   scan: { engine: 'template-v2' as string, interval: '', mediaPosterInterval: '', reloadCover: 0, ignoreHiddenFiles: 0, createMediaPoster: 0 },
