@@ -28,12 +28,14 @@ import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
 import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
+import { useDarkUi } from '@/themes/composables/use-dark-ui';
 
 
 const route = useRoute();
 const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
+useDarkUi();
 
 const elLocale = computed(() => {
 	const index = userConfig.language;

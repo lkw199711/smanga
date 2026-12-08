@@ -11,7 +11,8 @@
 				<input v-model.number="quality" type="number" required step="1" min="40" max="95" />
 			</label>
 		</div>
-		<p v-else>{{ width }} × {{ height }} px · WebP {{ quality }}</p>
+		<p v-else-if="cover">{{ width }} × {{ height }} px · WebP {{ quality }}</p>
+		<p v-else>{{ $t('option.compression.readerSpec', { width, quality }) }}</p>
 		<template v-if="estimate">
 			<p>{{ $t(cover ? 'option.compression.coverEstimate' : 'option.compression.pageEstimate', estimate) }}</p>
 			<p v-if="cover">{{ $t('option.compression.bulkEstimate', estimate) }}</p>

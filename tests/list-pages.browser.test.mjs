@@ -95,6 +95,9 @@ function fixtureServer(outDir, requests) {
           compressedFormat: 'webp', compressedDataUrl: dataUrl, fallbackOriginal: false,
         })
       }
+      if (endpoint === 'system-tools/directory-migration/recent') {
+        return json([{ sourcePath: '/fixture/source', targetPath: '/fixture/target', lastUsedAt: '2025-01-01' }])
+      }
       const page = Number(params.page || 1)
       const size = Number(params.pageSize || 10)
       const offset = (page - 1) * size
@@ -106,6 +109,20 @@ function fixtureServer(outDir, requests) {
       if (endpoint === 'tag') {
         list = Array.from({ length: 205 }, (_, index) => ({ tagId: index + 1, tagName: 'Tag ' + (index + 1), mangaCount: 65 }))
         count = list.length
+      } else if (endpoint === 'user') {
+        list = [
+          { userId: 1, userName: 'Fixture admin', role: 'admin', mediaPermit: 'all' },
+          { userId: 2, userName: 'Fixture reader', role: 'user', mediaPermit: 'limit' },
+        ]
+        count = 25
+      } else if (endpoint === 'storage-root') {
+        list = [{ storageRootId: 1, rootName: 'Fixture library', rootKey: 'test', rootPath: '/fixture', enabled: 1 }]
+        count = 25
+      } else if (endpoint === 'task') {
+        list = [{ id: 'task-1', name: 'Fixture task', status: 'waiting', canRemove: true }]
+        count = 1
+      } else if (endpoint === 'p2p/group') {
+        return json([{ groupNo: 'fixture', groupName: 'Fixture group', active: true }])
       } else if (endpoint === 'tags-manga') {
         count = 65
         list = slice(count, id => ({ mangaId: 1000 + id, mangaName: 'Result ' + id }))
@@ -173,7 +190,7 @@ async function connectDebugger(browser, profile) {
   return { send, evaluate, close: () => socket.close() }
 }
 
-test('list pages and image compression in Chrome', { timeout: 120_000 }, async t => {
+test('list pages and image compression in Chrome', { timeout: 180_000 }, async t => {
   const executable = chromePath()
   assert.ok(executable, 'Set CHROME_PATH to Chrome, Chromium, or Edge')
   const temp = await mkdtemp(join(tmpdir(), 'smanga-browser-'))
@@ -363,6 +380,145 @@ test('list pages and image compression in Chrome', { timeout: 120_000 }, async t
       await click('.reader-custom button')
       await eventually(() => calls('image').at(-1)?.body.quality === 90, 'Reader did not reload on quality-only change')
       assert.equal(calls('image').at(-1).body.width, 1000)
+    })
+
+    await t.test('shows selected reader parameters, server inheritance and all custom references', async () => {
+      await show('readerAdmin')
+      const admin = '.reader-compression-settings select'
+      const hint = '.reader-quality-hint'
+      const readHint = () => evaluate(`document.querySelector('${hint}').textContent`)
+      for (const [profile, width, quality] of [['high', 1600, 85], ['balanced', 1200, 75], ['compact', 800, 65]]) {
+        await change(admin, profile, 'change')
+        await evaluateUntil(`!document.querySelector('.reader-compression-settings').disabled && document.querySelector('${hint}')?.textContent.includes('${width} px · WebP ${quality}')`, 'Preset hint did not update')
+        assert.match(await readHint(), /KB/)
+      }
+      await change(admin, 'original', 'change')
+      await evaluateUntil('!document.querySelector(".reader-compression-settings").disabled', 'Original setting did not save')
+      assert.match(await readHint(), /原始尺寸|original dimensions|原始尺寸與格式/)
+      await change(admin, 'custom', 'change')
+      assert.match(await readHint(), /1600 px.*WebP 85.*1200 px.*WebP 75.*800 px.*WebP 65/s)
+
+      await show('readerPreferences')
+      await change('.reader-quality-select select', 'default', 'change')
+      for (const [profile, enabled, width, quality, expected] of [
+        ['custom', 1, 1060, 77, /1060 px.*WebP 77/s],
+        ['balanced', 1, 1060, 77, /1200 px.*WebP 75/s],
+        ['original', 1, 1060, 77, /原始尺寸|original dimensions/],
+        ['custom', 0, 1060, 77, /原始尺寸|original dimensions/],
+      ]) {
+        await evaluate(`window.showServerReaderProfile(${JSON.stringify(profile)}, ${enabled}, ${width}, ${quality})`)
+        assert.match(await readHint(), expected)
+      }
+      await change('.reader-quality-select select', 'custom', 'change')
+      assert.match(await readHint(), /1600 px.*WebP 85.*1200 px.*WebP 75.*800 px.*WebP 65/s)
+    })
+
+    await t.test('legacy server settings show the new cover form without the old poster threshold', async () => {
+      await show('legacyServer')
+      await evaluateUntil('Boolean(document.querySelector(".setting-card .cover-compression-settings"))', 'Legacy cover settings did not render')
+      assert.doesNotMatch(await evaluate('document.querySelector("#app").textContent'), /封面压缩大小|扫描阈值以 KB/)
+    })
+
+    await t.test('all management routes have dark, readable surfaces in each desktop and mobile theme', async () => {
+      const destinations = {
+        users: '.rt-table-wrap, .rt-pager button, .ta-btn-ghost',
+        media: '.rt-table-wrap, .ta-btn-ghost',
+        manga: '.rt-table-wrap, .ta-search-box input',
+        chapters: '.rt-table-wrap, .ta-search-box input',
+        paths: '.rt-table-wrap, .ta-search-box input',
+        'storage-roots': '.srm-card, .srm-note, .srm-search input, .srm-btn-secondary, .srm-pager button',
+        bookmarks: '.rt-table-wrap, .ta-btn-ghost',
+        tags: '.rt-table-wrap, .ta-btn-ghost',
+        compress: '.rt-table-wrap, .ta-btn-ghost',
+        jobs: '.rt-table-wrap, .ta-btn-ghost, .ta-badge-wait',
+        'system-tools': '.dmt-card, .dmt-note, .dmt-path-row input, .dmt-btn-secondary, .dmt-mirror, .dmt-recent-list',
+        sync: '.rt-table-wrap, .ta-btn-ghost',
+        share: '.rt-table-wrap, .ta-btn-ghost',
+        p2p: '.rt-table-wrap, .ta-btn-ghost, .ta-tab',
+        server: '.ta-card, .ta-form select, .cover-compression-settings select, .reader-compression-settings select',
+        wiki: '.ta-content, .ta-tab, .ta-version',
+      }
+      const assertDark = async (selector, label) => {
+        const styles = await evaluate(`(() => {
+          const nodes = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+            .filter(node => node.getClientRects().length && getComputedStyle(node).visibility !== 'hidden');
+          const rgb = color => color.match(/[0-9.]+/g)?.map(Number) || [];
+          const lum = raw => [0.2126,0.7152,0.0722].reduce((sum, weight, i) => {
+            const n = raw[i]/255;
+            return sum + weight * (n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4);
+          }, 0);
+          return nodes.map(node => {
+            const fore = getComputedStyle(node).color;
+            let bg = [];
+            for (let item = node; item; item = item.parentElement) {
+              bg = rgb(getComputedStyle(item).backgroundColor);
+              if (bg.length === 3 || bg[3] >= .98) break;
+            }
+            const text = lum(rgb(fore));
+            const background = lum(bg);
+            return { node: node.className || node.localName, fore, bg, background, contrast: (Math.max(text, background)+.05)/(Math.min(text, background)+.05) };
+          })
+        })()`)
+        assert.ok(styles.length, label + ' did not render a checked surface')
+        for (const style of styles) {
+          assert.ok(style.background < 0.25, label + ' light background ' + JSON.stringify(style))
+          assert.ok(style.contrast >= 4.5, label + ' weak contrast ' + JSON.stringify(style))
+        }
+      }
+
+      const errors = []
+      for (const theme of ['A', 'B', 'D']) {
+        for (const [width, height, mobile] of [[1280, 900, false], [390, 780, true]]) {
+          const themeSelector = { A: '.sa-dark', B: '.tb-dark', D: '.sd-dark' }[theme]
+          await viewport(width, height)
+          const showManagement = async (name, selector) => {
+            await evaluate(`window.showManagement('${theme}', '${name}', ${mobile})`)
+            await evaluateUntil(`Boolean(document.querySelector('${themeSelector}')) && Boolean(document.querySelector(${JSON.stringify(selector)}))`, theme + ' did not render ' + name)
+          }
+          for (const [section, selector] of Object.entries(destinations)) {
+            try {
+              // Wait for the previous route to unmount even though most share the same classes.
+              await showManagement(section, selector)
+              await delay(90)
+              await assertDark(selector, `${theme} ${width} ${section}`)
+              if (section === 'server') {
+                assert.doesNotMatch(await evaluate('document.querySelector(".ta-manage-page").textContent'), /封面压缩大小|扫描阈值以 KB/)
+                await evaluateUntil('Boolean(document.querySelector(".cover-replace + button:enabled"))', 'Cover settings did not load')
+                await click('.cover-replace + button')
+                await evaluateUntil('Boolean(document.querySelector("body > .el-overlay .el-message-box"))', 'Teleported cover dialog did not render')
+                await assertDark('body > .el-overlay .el-message-box', `${theme} ${width} teleported dialog`)
+                await click('.el-message-box__btns button:first-child')
+              } else if (section === 'storage-roots') {
+                await click('.srm-actions .srm-btn-primary')
+                await assertDark('.srm-dialog, .srm-preset, .srm-form input:not([type=checkbox])', `${theme} ${width} storage dialog`)
+                await click('.srm-close')
+              } else if (section === 'wiki') {
+                await click('.ta-tabs button:nth-child(5)')
+                await assertDark('.storage-root-guide pre, .storage-root-guide figcaption', `${theme} ${width} storage guide`)
+              } else if (section === 'jobs') {
+                await click('.rt-table .ta-btn-sm')
+                await assertDark('.ta-dialog, .ta-code-block', `${theme} ${width} job detail`)
+                await click('.ta-dialog-close')
+              } else if (section === 'users') {
+                await assertDark(mobile ? '.rt-table tbody tr' : '.rt-table th', `${theme} ${width} user rows`)
+                await click('.ta-page-actions .ta-btn-primary')
+                await assertDark('.ta-dialog, .ta-dialog input:not([type=checkbox])', `${theme} ${width} user dialog`)
+                await click('.ta-dialog-close')
+              }
+            } catch (error) {
+              errors.push(`${theme} ${width} ${section}: ${error.message}`)
+              await evaluate('document.querySelector(".el-message-box__btns button:first-child")?.click()')
+            }
+          }
+          if (theme === 'D') {
+            await showManagement('', '.td-manage-content')
+            await assertDark('.td-manage-content, .td-manage-card, .td-tab', `${theme} ${width} management landing`)
+          }
+        }
+      }
+      assert.deepEqual(errors, [], errors.join('\n'))
+      await evaluate("window.showManagement('D', 'server', false, false)")
+      await evaluateUntil('!document.documentElement.classList.contains("smanga-dark-ui")', 'Light mode did not reset the global dialog theme')
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

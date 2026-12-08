@@ -123,7 +123,11 @@
       "processing": "进行中",
       "finished": "已结束",
       "progress": "已处理 {processed} / {total} · 替换或删除 {replaced} · 跳过 {skipped} · 失败 {failed}",
-      "scanPosterNote": "扫描阈值以 KB 计，仅用于本地扫库时决定是否复制到 poster/，与浏览封面压缩独立。"
+      "readerSpec": "最大宽度 {width} px · WebP {quality}",
+      "readerOriginal": "保留原始尺寸和格式，不缩放或转码。",
+      "readerFollowsServer": "当前跟随服务端档位：{profile}",
+      "readerServerUnknown": "暂未获取服务端画质档位。",
+      "readerPresetReference": "预设档位参考"
     },
     "setImageWidth": "设置图宽",
     "editTags": "编辑标签",

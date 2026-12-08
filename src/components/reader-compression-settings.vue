@@ -12,6 +12,7 @@
 				</option>
 			</select>
 		</label>
+		<ReaderQualityHint :profile="profile" />
 		<div v-if="profile === 'custom'" class="reader-custom">
 			<CompressionSizeFields v-model:width="width" v-model:quality="quality" />
 			<button type="button" :disabled="!valid" @click="save('custom')">{{ $t('option.compression.apply') }}</button>
@@ -25,6 +26,7 @@ import { ElMessage } from 'element-plus';
 import { useI18n } from 'vue-i18n';
 import serveSettingApi from '@/api/serve-setting';
 import CompressionSizeFields from '@/components/compression-size-fields.vue';
+import ReaderQualityHint from '@/components/reader-quality-hint.vue';
 import { inIntegerRange } from '@/utils/compression-estimate';
 import {
 	applyReaderCompressionConfig,

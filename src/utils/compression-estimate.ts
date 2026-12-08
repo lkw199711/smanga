@@ -4,6 +4,12 @@ export const coverPresets = {
 	compact: { maxWidth: 360, maxHeight: 540, quality: 65 },
 } as const
 
+export const readerPresets = {
+	high: { width: 1600, quality: 85 },
+	balanced: { width: 1200, quality: 75 },
+	compact: { width: 800, quality: 65 },
+} as const
+
 export function estimateCompressionSize(maxWidth: number, quality: number, maxHeight?: number) {
 	const pixels = maxWidth * (maxHeight ?? maxWidth * 1.5)
 	if (!Number.isFinite(pixels) || pixels <= 0 || !Number.isFinite(quality) || quality < 40 || quality > 95) return null

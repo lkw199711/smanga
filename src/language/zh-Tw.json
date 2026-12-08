@@ -123,7 +123,11 @@
       "processing": "進行中",
       "finished": "已結束",
       "progress": "已處理 {processed} / {total} · 替換或刪除 {replaced} · 略過 {skipped} · 失敗 {failed}",
-      "scanPosterNote": "掃描門檻以 KB 計，僅用於本機掃描時決定是否複製至 poster/，與瀏覽封面壓縮獨立。"
+      "readerSpec": "最大寬度 {width} px · WebP {quality}",
+      "readerOriginal": "保留原始尺寸與格式，不縮放或轉碼。",
+      "readerFollowsServer": "目前跟隨伺服器畫質：{profile}",
+      "readerServerUnknown": "尚未取得伺服器畫質。",
+      "readerPresetReference": "預設畫質參考"
     },
     "setImageWidth": "設置圖寬",
     "editTags": "編輯標簽",

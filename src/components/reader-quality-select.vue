@@ -8,6 +8,12 @@
 			</option>
 		</select>
 		<small v-if="unavailable">{{ $t('option.imageQualityUnavailable') }}</small>
+		<ReaderQualityHint
+			:profile="draftProfile === 'default' ? followedProfile : draftProfile"
+			:follow-server="draftProfile === 'default'"
+			:server-width="readerServerCustomWidth"
+			:server-quality="readerServerCustomQuality"
+		/>
 		<div v-if="draftProfile === 'custom'" class="reader-custom">
 			<CompressionSizeFields v-model:width="width" v-model:quality="quality" />
 			<button type="button" :disabled="!valid || (!preference && unavailable)" @click="applyCustom">
@@ -20,6 +26,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import CompressionSizeFields from '@/components/compression-size-fields.vue';
+import ReaderQualityHint from '@/components/reader-quality-hint.vue';
 import { inIntegerRange } from '@/utils/compression-estimate';
 import { userConfig } from '@/store';
 import {
@@ -29,6 +36,9 @@ import {
 	readerImagePreference,
 	readerImageProfiles,
 	readerImageQualityOverride,
+	readerServerDefaultProfile,
+	readerServerCustomWidth,
+	readerServerCustomQuality,
 	refreshReaderCompressionAvailability,
 } from '@/utils/reader-image-quality';
 
@@ -36,6 +46,7 @@ const props = defineProps<{ preference?: boolean; hideLabel?: boolean }>();
 const emit = defineEmits<{ change: [] }>();
 const labelKey = computed(() => props.preference ? 'option.defaultImageQuality' : 'option.imageQuality');
 const unavailable = computed(() => readerCompressionAvailable.value === false);
+const followedProfile = computed(() => unavailable.value ? 'original' : readerServerDefaultProfile.value);
 const profile = computed(() => props.preference
 	? readerImagePreference(userConfig.readImageQuality)
 	: readerImageRequestOptions.value.profile);
@@ -102,9 +113,10 @@ onMounted(() => { void refreshReaderCompressionAvailability(); });
 	border: 1px solid var(--setting-card-border, var(--el-border-color, #aaa));
 	border-radius: var(--setting-control-radius, 0.35rem);
 	padding: 0.25rem 0.45rem;
+	max-width: 100%;
 }
 
 .reader-quality-select small, .reader-custom { flex-basis: 100%; }
-.reader-custom { display: grid; gap: 0.5rem; }
+.reader-custom { display: grid; gap: 0.5rem; min-width: 0; }
 .reader-custom button { justify-self: start; font: inherit; }
 </style>

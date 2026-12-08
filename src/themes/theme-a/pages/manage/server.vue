@@ -76,13 +76,6 @@
       <h2 class="ta-section-title">压缩与存储设置</h2>
       <div class="ta-form">
         <div class="ta-form-row">
-          <span class="ta-form-label">封面压缩大小</span>
-          <input v-model.number="form.compress.poster" class="ta-input" type="number" style="width:12rem" />
-          <span class="ta-form-hint">KB</span>
-          <button class="ta-btn-sm" @click="saveSetting('compress', 'poster', form.compress.poster)">确定</button>
-        </div>
-        <small>{{ $t('option.compression.scanPosterNote') }}</small>
-        <div class="ta-form-row">
           <span class="ta-form-label">文件保存时长</span>
           <input v-model.number="form.compress.saveDuration" class="ta-input" type="number" style="width:12rem" />
           <span class="ta-form-hint">天 (0=不删除)</span>
@@ -233,7 +226,7 @@ const form = reactive({
   scan: { engine: 'template-v2' as string, interval: '', mediaPosterInterval: '', reloadCover: 0, ignoreHiddenFiles: 0, createMediaPoster: 0 },
   sync: { interval: '' },
   ssl: { pem: '', key: '' },
-  compress: { poster: 300, saveDuration: 30, sync: 1 },
+  compress: { saveDuration: 30, sync: 1 },
   queue: {
     worker: { mode: 'embedded' },
     workers: { background: { concurrency: 1 }, compress: { concurrency: 1 } },

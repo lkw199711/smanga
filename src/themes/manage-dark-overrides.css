@@ -1,0 +1,252 @@
+.sd-dark {
+	--sm-manage-surface: #0d0f12;
+	--sm-manage-card: #161a20;
+	--sm-manage-raised: #1b2028;
+	--sm-manage-hover: #29323e;
+	--sm-manage-border: #3a424e;
+	--sm-manage-text: #e6e8eb;
+	--sm-manage-muted: #b3bdca;
+	--sm-manage-accent: #f5bc62;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) {
+	color-scheme: dark;
+	--el-bg-color: var(--sm-manage-card, #1e293b);
+	--el-bg-color-page: var(--sm-manage-surface, #0f172a);
+	--el-bg-color-overlay: var(--sm-manage-raised, #243147);
+	--el-fill-color-blank: var(--sm-manage-card, #1e293b);
+	--el-fill-color: var(--sm-manage-hover, #334155);
+	--el-fill-color-light: var(--el-bg-color-overlay);
+	--el-fill-color-lighter: var(--el-bg-color-page);
+	--el-fill-color-extra-light: var(--el-bg-color-page);
+	--el-fill-color-dark: var(--el-fill-color);
+	--el-fill-color-darker: var(--el-fill-color);
+	--el-border-color: var(--sm-manage-border, #3d4b60);
+	--el-border-color-light: var(--el-border-color);
+	--el-border-color-lighter: var(--el-border-color);
+	--el-border-color-extra-light: var(--el-border-color);
+	--el-border-color-dark: #66758b;
+	--el-border-color-darker: #7a899f;
+	--el-text-color-primary: var(--sm-manage-text, #eef2f7);
+	--el-text-color-regular: var(--sm-manage-muted, #cbd5e1);
+	--el-text-color-secondary: var(--sm-manage-muted, #aab8cc);
+	--el-text-color-placeholder: #a3afc2;
+	--el-text-color-disabled: #94a3b8;
+	--el-disabled-bg-color: var(--el-bg-color-page);
+	--el-disabled-text-color: var(--el-text-color-disabled);
+	--el-disabled-border-color: var(--el-border-color);
+	--el-color-primary: var(--sm-manage-accent, #93c5fd);
+	--el-color-primary-light-3: #3b82f6;
+	--el-color-primary-light-5: #4071ac;
+	--el-color-primary-light-7: #304d75;
+	--el-color-primary-light-8: #263f63;
+	--el-color-primary-light-9: #213652;
+	--el-color-primary-dark-2: #bfdbfe;
+	--el-color-success: #86efac;
+	--el-color-success-light-8: #24533b;
+	--el-color-success-light-9: #19382c;
+	--el-color-warning: #fcd68b;
+	--el-color-warning-light-8: #63491f;
+	--el-color-warning-light-9: #3f301b;
+	--el-color-danger: #fca5a5;
+	--el-color-danger-light-8: #6b3541;
+	--el-color-danger-light-9: #442832;
+	--el-color-error: var(--el-color-danger);
+	--el-color-error-light-8: var(--el-color-danger-light-8);
+	--el-color-error-light-9: var(--el-color-danger-light-9);
+	--el-color-info: #b7c6da;
+	--el-color-info-light-8: #39495c;
+	--el-color-info-light-9: #253244;
+}
+
+/* Element Plus components use these variables both in the route and after teleporting. */
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.el-dialog, .el-drawer, .el-message-box) {
+	--el-dialog-bg-color: var(--el-bg-color-overlay);
+	--el-drawer-bg-color: var(--el-bg-color-overlay);
+	--el-messagebox-bg-color: var(--el-bg-color-overlay);
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .el-button--primary:not(.is-plain, .is-text, .is-link) {
+	--el-button-bg-color: #1d4ed8;
+	--el-button-border-color: #3b82f6;
+	--el-button-hover-bg-color: #2563eb;
+	--el-button-active-bg-color: #1e40af;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.ta-manage-page, .srm-root, .dmt-root, .td-manage) {
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page .ta-card, .ta-manage-page .ta-content,
+	.srm-card, .srm-empty, .srm-dialog, .dmt-card,
+	.td-manage-content, .td-manage-card
+) {
+	background-color: var(--el-bg-color);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page .ta-section-title, .ta-manage-page .ta-field-title, .ta-manage-page .ta-form-label,
+	.ta-manage-page .ta-field span, .ta-manage-page .ta-checkbox, .ta-manage-page .ta-section :is(h2, h3),
+	.ta-manage-page .ta-doc-table th, .srm-details dd, .srm-form label > span, .td-manage-card-title
+) { color: var(--el-text-color-primary); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page .ta-form-hint, .ta-manage-page .ta-form-note, .ta-manage-page .ta-empty,
+	.ta-manage-page .ta-section :is(p, li), .ta-manage-page :is(.ta-version-desc, .ta-footer, .ta-feature-item p),
+	.srm-head p, .srm-card code, .srm-details dt, .srm-description, .srm-check-message,
+	.srm-dialog-head p, .srm-form :is(em, small), .srm-preset small, .srm-pager,
+	.dmt-head p, .dmt-recent p, .dmt-field small, .dmt-mirror small, .dmt-arrow,
+	.td-manage-card-desc, .storage-root-guide figcaption
+) { color: var(--el-text-color-regular); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-field-value, .ta-path-item, .ta-code-block, .ta-feature-item, .ta-doc-table th, .ta-badge-user),
+	.ta-manage-page .ta-section code:not(pre code), .ta-manage-page .ta-link-item, .srm-check-message,
+	.srm-status:is(.unknown, .disabled), .dmt-recent-list, .storage-root-guide pre
+) {
+	background-color: var(--el-bg-color-overlay);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-path-content, .ta-badge-user, .ta-tab),
+	.ta-manage-page .s-form-title,
+	.srm-root :is(.srm-preset, .srm-close), .td-manage-nav .td-tab
+) { color: var(--el-text-color-regular); border-color: var(--el-border-color); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.srm-card-actions, .srm-dialog-head, .srm-dialog-foot, .dmt-actions, .dmt-recent-list li,
+	.ta-manage-page .ta-tabs, .ta-manage-page .ta-version-item, .ta-manage-page .ta-doc-table :is(th, td),
+	.storage-root-guide img
+) { border-color: var(--el-border-color); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page .ta-btn-ghost, .srm-btn-secondary, .srm-pager button, .srm-preset, .dmt-btn-secondary,
+	.td-manage-nav .td-tab, .cover-actions button:not(.cover-replace),
+	.cover-compression-settings fieldset button[type='submit'],
+	.reader-compression-settings .reader-custom button
+) {
+	background-color: var(--el-bg-color);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page .ta-btn-ghost, .ta-manage-page .ta-link-item, .srm-btn-secondary,
+	.srm-close, .srm-pager button, .dmt-btn-secondary
+):hover:not(:disabled) { background-color: var(--el-fill-color); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-version, .ta-badge-admin, .ta-badge-active, .ta-btn-sm:not(.ta-btn-sm-danger, .ta-btn-sm-success), .ta-tracker-notice:not(.ta-tracker-notice-warning, .ta-tracker-notice-error)),
+	.ta-manage-page :is(.ta-tip, .ta-note-info), .srm-note, .srm-icon:not(.has-image, .srm-icon-115),
+	.srm-preset:is(:hover, .active), .dmt-note, .dmt-link, .td-manage-nav .td-tab.active
+) {
+	background-color: var(--el-color-primary-light-9);
+	border-color: var(--el-color-primary-light-7);
+	color: var(--el-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-version-num, .ta-tab.active, .ta-tab:hover, .ta-section a),
+	.srm-link:not(.srm-link-danger), .srm-preset-icon
+) { color: var(--el-color-primary); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .dmt-eyebrow { color: var(--el-color-primary) !important; }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .cover-replace { background-color: #1d4ed8; border-color: #3b82f6; }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.ta-manage-page .ta-btn-danger, .tm-create-dialog .tm-primary-button, .tm-edit-dialog .tm-primary-button) {
+	color: #fff;
+	background-color: #1d4ed8;
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .ta-manage-page .ta-btn-danger { background-color: #b91c1c; }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .ta-manage-page .ta-btn-danger:hover { background-color: #991b1b; }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-btn-sm-success, .ta-badge-success), .srm-status.available,
+	.srm-test-result.ok, .dmt-check.ok
+) {
+	background-color: var(--el-color-success-light-9);
+	border-color: var(--el-color-success-light-8);
+	color: var(--el-color-success);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-btn-sm-danger, .ta-badge-danger, .ta-tracker-notice-error), .tm-error,
+	.srm-icon-115, .srm-status.unavailable, .dmt-check.error
+) {
+	background-color: var(--el-color-danger-light-9);
+	border-color: var(--el-color-danger-light-8);
+	color: var(--el-color-danger);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page :is(.ta-badge-wait, .ta-tracker-notice-warning, .ta-note-warning), .tm-warning,
+	.srm-test-result.error, .dmt-mirror
+) {
+	background-color: var(--el-color-warning-light-9);
+	border-color: var(--el-color-warning-light-8);
+	color: var(--el-color-warning);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.srm-link-danger, .srm-form-error, .srm-form b, .tm-field b, .dmt-error) {
+	color: var(--el-color-danger);
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .dmt-mirror strong { color: var(--el-color-warning); }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .dmt-target-status:not(.dmt-error) { color: var(--el-color-success); }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(
+	.ta-manage-page, .ta-dialog, .tm-edit-dialog, .tm-create-dialog, .srm-root, .dmt-root
+) :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], .el-input__inner, .el-select__input), select, textarea) {
+	background-color: var(--el-bg-color-page);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.ta-manage-page, .ta-dialog, .srm-root, .dmt-root)
+:is(input:not([type='checkbox'], [type='radio']), select, textarea):disabled {
+	background-color: var(--el-fill-color-light);
+	color: var(--el-text-color-disabled);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.ta-manage-page, .ta-dialog)
+.ta-switch input:not(:checked) + .ta-switch-slider { background-color: #4b5d75; }
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) :is(.tm-edit-dialog, .tm-create-dialog, .ta-dialog) {
+	background-color: var(--el-bg-color-overlay);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .ta-dialog :is(.ta-dialog-head, .ta-dialog-foot) {
+	border-color: var(--el-border-color);
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .ta-dialog .ta-dialog-close:hover { background-color: var(--el-fill-color); }
+
+
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap,
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap .rt-table :is(th, td) {
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap { background-color: var(--el-bg-color); }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap :is(th, tr:hover td) { background-color: var(--el-bg-color-overlay); }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap .rt-empty,
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-pager { color: var(--el-text-color-regular); }
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-pager button {
+	background-color: var(--el-bg-color);
+	border-color: var(--el-border-color);
+	color: var(--el-text-color-primary);
+}
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-pager button:hover:not(:disabled) { background-color: var(--el-fill-color); }
+
+@media (max-width: 76.8rem) {
+	:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap { background-color: transparent; }
+	:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap :is(tbody tr, td.rt-empty) {
+		background-color: var(--el-bg-color);
+		border-color: var(--el-border-color);
+	}
+	:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) .rt-table-wrap td::before { color: var(--el-text-color-regular); }
+}

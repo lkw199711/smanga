@@ -126,7 +126,11 @@
       "processing": "In progress",
       "finished": "Finished",
       "progress": "Processed {processed} / {total} · Replaced or deleted {replaced} · Skipped {skipped} · Failed {failed}",
-      "scanPosterNote": "This threshold in KB controls whether a local scan copies a cover to poster/. Browsing uses separate cover compression settings."
+      "readerSpec": "Max width {width} px · WebP {quality}",
+      "readerOriginal": "Keeps the original dimensions and format without resizing or re-encoding.",
+      "readerFollowsServer": "Current server quality: {profile}",
+      "readerServerUnknown": "Server quality has not loaded.",
+      "readerPresetReference": "Preset reference"
     },
     "setImageWidth": "Set image width",
     "editTags": "ediaTags",
