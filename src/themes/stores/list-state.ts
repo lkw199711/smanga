@@ -38,9 +38,13 @@ export const themeListKeys = {
 export const useThemeListStateStore = defineStore('theme-list-state', {
 	state: () => ({
 		positions: {} as Record<string, ThemeListPosition>,
+		tagFilter: { tagIds: [] as number[], orderBy: '' },
 	}),
 
 	actions: {
+		setTagFilter(tagIds: number[], orderBy: string) {
+			this.tagFilter = { tagIds: [...tagIds], orderBy }
+		},
 		ensure(key: string, defaultPageSize: number): ThemeListPosition {
 			const normalizedKey = contextPart(key)
 			const fallbackPageSize = positiveInteger(defaultPageSize, 10)
@@ -77,6 +81,7 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 
 		clear() {
 			this.positions = {}
+			this.setTagFilter([], '')
 		},
 	},
 })
