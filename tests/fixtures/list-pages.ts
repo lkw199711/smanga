@@ -4,6 +4,7 @@ import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
 import useBrowseStore from '@/store/browse'
+import useSearchStore from '@/store/search'
 import useCollectStore from '@/views/collect/collect-store'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
@@ -12,6 +13,8 @@ import CollectB from '@/themes/theme-b/pages/collect.vue'
 import CollectD from '@/themes/theme-d/pages/collect.vue'
 import LegacyCollect from '@/views/collect/index.vue'
 import LegacyTagList from '@/views/tag-list/index.vue'
+import LegacySearch from '@/views/search/index.vue'
+import LegacyTopNav from '@/layout/components/top-nav.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
 import { resolveLayout } from '@/themes/resolver'
@@ -31,9 +34,10 @@ const MangaDetail = {
     return () => h('div', {
       class: 'test-manga-detail',
       'data-manga-id': route.params.mangaId ?? route.query.mangaId,
-    }, 'Manga detail')
+    }, [route.name === 'manga-info' ? h(LegacyTopNav) : null, 'Manga detail'])
   },
 }
+const Reader = { render: () => h('div', { class: 'test-reader' }, 'Reader') }
 const pages: Record<string, Component> = {
   a: CollectA, b: CollectB, d: CollectD, library: Library,
   legacy: LegacyCollect,
@@ -45,7 +49,10 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'fixture', component: Library },
     { path: '/tag-list', name: 'tag-list', component: LegacyTagList },
-    { path: '/manga-info', name: 'manga-info', component: MangaDetail },
+    { path: '/search', name: 'search', component: LegacySearch },
+    { path: '/manga-info', name: 'manga-info', component: MangaDetail, meta: { view: 'list' } },
+    { path: '/flow', name: 'flow', component: Reader },
+    { path: '/t/reader/:chapterId', name: 't-reader', component: Reader },
     {
       path: '/t',
       component: {
@@ -56,6 +63,7 @@ const router = createRouter({
       },
       children: [
         { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' } },
+        { path: 'search', name: 't-search', component: ThemeBridge, props: { page: 'search' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },
@@ -91,6 +99,23 @@ Object.assign(window, {
     userConfig.openNewTab = false
     await router.push(theme === 'Legacy' ? '/tag-list' : '/t/tags')
     current.value = 'route'
+  },
+  async showSearchRoute(theme: ShellTheme, q: string, mobile: boolean) {
+    preferencesStore.setShellTheme(theme)
+    preferencesStore.mangaPageSize = 0
+    preferencesStore.chapterPageSize = 0
+    config.isMobile = mobile
+    config.screenType = mobile ? 'small' : 'large'
+    userConfig.openNewTab = false
+    if (theme === 'Legacy') useSearchStore().submitSearch(q, 'manga')
+    await router.push(theme === 'Legacy' ? '/search' : { name: 't-search', query: { q } })
+    current.value = 'route'
+  },
+  changeSearchKeyword(q: string) {
+    return router.push({ name: 't-search', query: { q } })
+  },
+  changeMangaSearchOrder(order: string) {
+    userConfig.order = order
   },
   backFromDetail() {
     router.back()

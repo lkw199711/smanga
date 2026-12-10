@@ -47,7 +47,7 @@ async function eventually(check, message) {
   assert.fail(message)
 }
 
-function fixtureServer(outDir, requests, tagFixture) {
+function fixtureServer(outDir, requests, tagFixture, searchFixture) {
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const endpoint = url.pathname.replace(/^\/api\//, '')
@@ -87,6 +87,18 @@ function fixtureServer(outDir, requests, tagFixture) {
         const available = matching.slice(0, tagFixture.limit)
         count = available.length
         list = available.slice(offset, offset + size).map(({ tags, ...manga }) => manga)
+      } else if (endpoint === 'search-mangas' || endpoint === 'search-chapters') {
+        const { searchText, order } = params
+        const chapter = endpoint === 'search-chapters'
+        await delay(searchFixture.delays.get(searchText) || 0)
+        count = searchFixture.limits.get(searchText) ?? 180
+        list = slice(count, number => {
+          const id = order === 'idDesc' ? count + 1 - number : number
+          return {
+            mangaId: 3000 + id, mangaName: `${searchText} manga ${id}`, mediaId: 1,
+            ...(chapter ? { chapterId: 4000 + id, chapterName: `${searchText} chapter ${id}`, browseType: 'flow' } : {}),
+          }
+        })
       } else if (endpoint === 'collect-manga') {
         count = 28
         list = slice(count, id => ({
@@ -159,7 +171,8 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
   const profile = join(temp, 'browser')
   const requests = []
   const tagFixture = { deleted: new Set(), failed: false, delay: 0, limit: tagManga.length }
-  const server = fixtureServer(outDir, requests, tagFixture)
+  const searchFixture = { limits: new Map(), delays: new Map() }
+  const server = fixtureServer(outDir, requests, tagFixture, searchFixture)
   let browser
   let debuggerSession
   try {
@@ -221,6 +234,44 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       )
     }
     const backToTags = () => evaluate('window.backFromDetail()')
+    const searchManga = '.touch-dom .t-manga-card__name'
+    const searchChapter = '.touch-dom .t-chapter-item__title'
+    const searchBar = ':is(.ta-search-bar, .tb-search-bar, .td-search-bar)'
+    const searchCalls = () => requests.filter(({ endpoint }) => endpoint === 'search-mangas' || endpoint === 'search-chapters')
+    const showSearch = (theme, text, mobile = false) => evaluate(
+      `window.showSearchRoute('${theme}', ${JSON.stringify(text)}, ${mobile})`,
+    )
+    const searchRequestsSince = index => searchCalls().slice(index).map(({ searchText, searchType, page, pageSize }) =>
+      [searchText, searchType, Number(page), Number(pageSize)],
+    )
+    const waitForSearch = async (selector, text, type, page, size) => {
+      await firstTagManga(selector, `${text} ${type} ${(page - 1) * size + 1}`)
+      await evaluateUntil(
+        `(() => {
+          const pager = document.querySelector('.media-pager__input, .el-pager .is-active')
+          return Number(pager?.value || pager?.textContent) === ${page}
+        })()`,
+        'Search pager did not show page ' + page,
+      )
+    }
+    const nextSearchPage = async (selector, text, type, size, page = 2) => {
+      await click(nextTagPage)
+      await waitForSearch(selector, text, type, page, size)
+    }
+    const chooseSearchPageSize = async () => {
+      await click('.el-pagination__sizes .el-select__wrapper')
+      const option = '.el-select-dropdown__item:not(.is-selected)'
+      await evaluateUntil(`[...document.querySelectorAll('${option}')].some(el => el.getClientRects().length)`, 'Page size picker did not open')
+      await evaluate(`[...document.querySelectorAll('${option}')].find(el => el.getClientRects().length).click()`)
+    }
+    const openSearchResult = async (selector, page, size) => {
+      await click(selector)
+      const id = 3001 + (page - 1) * size
+      await evaluateUntil(`document.querySelector('.test-manga-detail')?.dataset.mangaId === '${id}'`, 'Search result did not open its detail')
+    }
+    const pressEnter = (selector, event = 'keydown') => evaluate(
+      `document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('${event}', { key: 'Enter', bubbles: true }))`,
+    )
     const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', {
       width, height, deviceScaleFactor: 1, mobile: width < 768,
     })
@@ -420,6 +471,160 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
         tagFixture.deleted.clear()
         tagFixture.limit = tagManga.length
       }
+    })
+
+
+    await t.test('modern search restores manga page two in all themes and preserves a manual page size', async () => {
+      for (const [theme, width, height] of [['A', 390, 680], ['B', 1280, 860], ['D', 1280, 860]]) {
+        await viewport(width, height)
+        const text = 'restored-' + theme
+        await showSearch(theme, text, width < 768)
+        await firstTagManga(searchManga, text + ' manga 1')
+        let size = Number(searchCalls().at(-1).pageSize)
+        if (theme === 'B') {
+          const start = searchCalls().length
+          await chooseSearchPageSize()
+          await eventually(() => searchCalls().length > start, 'Manual search page size was not sent')
+          const chosen = Number(searchCalls().at(-1).pageSize)
+          assert.notEqual(chosen, size)
+          size = chosen
+          await waitForSearch(searchManga, text, 'manga', 1, size)
+        }
+        await nextSearchPage(searchManga, text, 'manga', size)
+        await openSearchResult(searchManga, 2, size)
+        if (theme === 'B') await viewport(1120, 720)
+        const start = searchCalls().length
+        await backToTags()
+        await waitForSearch(searchManga, text, 'manga', 2, size)
+        assert.deepEqual(searchRequestsSince(start), [[text, 'manga', 2, size]])
+
+        if (theme === 'B') {
+          await openSearchResult(searchManga, 2, size)
+          const requestStart = searchCalls().length
+          await change('.sb-search input', text)
+          await pressEnter('.sb-search input')
+          await firstTagManga(searchManga, text + ' manga 1')
+          assert.equal(searchRequestsSince(requestStart)[0][2], 1)
+        }
+      }
+    })
+
+    await t.test('modern search anchors resized pages, clamps stale results and restores the chapter tab', async () => {
+      await viewport(390, 680)
+      const text = 'anchor'
+      await showSearch('A', text, true)
+      await firstTagManga(searchManga, text + ' manga 1')
+      const size = Number(searchCalls().at(-1).pageSize)
+      await nextSearchPage(searchManga, text, 'manga', size)
+      await nextSearchPage(searchManga, text, 'manga', size, 3)
+      await openSearchResult(searchManga, 3, size)
+      await viewport(600, 680)
+      const start = searchCalls().length
+      await backToTags()
+      await eventually(() => searchCalls().length > start, 'Resized search did not load')
+      const newSize = Number(searchCalls()[start].pageSize)
+      assert.notEqual(newSize, size)
+      const anchored = Math.floor(2 * size / newSize) + 1
+      await waitForSearch(searchManga, text, 'manga', anchored, newSize)
+      assert.deepEqual(searchRequestsSince(start), [[text, 'manga', anchored, newSize]])
+
+      const clamp = 'clamp'
+      await change(searchBar + ' input', clamp)
+      const submit = searchCalls().length
+      await click(searchBar + ' button')
+      await firstTagManga(searchManga, clamp + ' manga 1')
+      assert.deepEqual(searchRequestsSince(submit), [[clamp, 'manga', 1, newSize]])
+      await nextSearchPage(searchManga, clamp, 'manga', newSize)
+      await nextSearchPage(searchManga, clamp, 'manga', newSize, 3)
+      await openSearchResult(searchManga, 3, newSize)
+      searchFixture.limits.set(clamp, newSize + 1)
+      const clamping = searchCalls().length
+      await backToTags()
+      await waitForSearch(searchManga, clamp, 'manga', 2, newSize)
+      assert.deepEqual(searchRequestsSince(clamping), [[clamp, 'manga', 3, newSize], [clamp, 'manga', 2, newSize]])
+
+      await openSearchResult(searchManga, 2, newSize)
+      await evaluate('window.changeMangaSearchOrder("id")')
+      await backToTags()
+      await waitForSearch(searchManga, clamp, 'manga', 1, newSize)
+      assert.equal(searchCalls().at(-1).order, 'id')
+
+      await click('.t-tab:nth-child(2)')
+      await firstTagManga(searchChapter, clamp + ' chapter 1')
+      const chapterText = 'chapter-results'
+      await evaluate(`window.changeSearchKeyword('${chapterText}')`)
+      await firstTagManga(searchChapter, chapterText + ' chapter 1')
+      const chapterSize = Number(searchCalls().at(-1).pageSize)
+      await nextSearchPage(searchChapter, chapterText, 'chapter', chapterSize)
+      await click(searchChapter)
+      await evaluateUntil('Boolean(document.querySelector(".test-reader"))', 'Reader did not open from chapter search')
+      const chapterStart = searchCalls().length
+      await backToTags()
+      await waitForSearch(searchChapter, chapterText, 'chapter', 2, chapterSize)
+      assert.deepEqual(searchRequestsSince(chapterStart), [[chapterText, 'chapter', 2, chapterSize]])
+
+      await backToTags()
+      await firstTagManga(searchChapter, clamp + ' chapter 1')
+      assert.equal(searchCalls().at(-1).page, '1')
+    })
+
+    await t.test('legacy search restores a manual size, clamps old pages, and resets on submit, type change or clear', async () => {
+      await viewport(1280, 860)
+      const text = 'legacy-search'
+      await showSearch('Legacy', text)
+      await firstTagManga(legacyManga, text + ' manga 1')
+      const start = searchCalls().length
+      await chooseSearchPageSize()
+      await eventually(() => searchCalls().length > start, 'Legacy manual page size was not sent')
+      const size = Number(searchCalls().at(-1).pageSize)
+      assert.notEqual(size, Number(searchCalls()[start - 1].pageSize))
+      await waitForSearch(legacyManga, text, 'manga', 1, size)
+      await nextSearchPage(legacyManga, text, 'manga', size)
+      await openSearchResult(legacyManga, 2, size)
+      const restored = searchCalls().length
+      await backToTags()
+      await waitForSearch(legacyManga, text, 'manga', 2, size)
+      assert.deepEqual(searchRequestsSince(restored), [[text, 'manga', 2, size]])
+
+      await nextSearchPage(legacyManga, text, 'manga', size, 3)
+      await openSearchResult(legacyManga, 3, size)
+      searchFixture.limits.set(text, size + 1)
+      const clamping = searchCalls().length
+      await backToTags()
+      await waitForSearch(legacyManga, text, 'manga', 2, size)
+      assert.deepEqual(searchRequestsSince(clamping), [[text, 'manga', 3, size], [text, 'manga', 2, size]])
+      await openSearchResult(legacyManga, 2, size)
+      await change('.test-manga-detail .search-input .el-input__inner', text)
+      await click('.test-manga-detail .search-input .el-input-group__append button')
+      await firstTagManga(legacyManga, text + ' manga 1')
+      assert.equal(searchCalls().at(-1).page, '1')
+      const currentSize = Number(searchCalls().at(-1).pageSize)
+      await nextSearchPage(legacyManga, text, 'manga', currentSize)
+      await click('.search-btn')
+      await waitForSearch(legacyManga, text, 'manga', 1, currentSize)
+      await nextSearchPage(legacyManga, text, 'manga', currentSize)
+      await click('.search-select .el-select__wrapper')
+      await evaluateUntil('[...document.querySelectorAll(".el-select-dropdown__item")].some(el => el.textContent.includes("章节") && el.getClientRects().length)', 'Search type menu did not open')
+      await evaluate('[...document.querySelectorAll(".el-select-dropdown__item")].find(el => el.textContent.includes("章节") && el.getClientRects().length).click()')
+      await evaluateUntil('Boolean(document.querySelector(".search .chapter-list-box > *"))', 'Chapter search did not render')
+      assert.deepEqual([searchCalls().at(-1).searchType, searchCalls().at(-1).page], ['chapter', '1'])
+      assert.notEqual(Number(searchCalls().at(-1).pageSize), size)
+
+      await change('.search-input input', '   ')
+      const beforeEmpty = searchCalls().length
+      await pressEnter('.search-input input', 'keyup')
+      await evaluateUntil('Boolean(document.querySelector(".search .chapter-list-box")) && !document.querySelector(".search .chapter-list-box > *")', 'Empty search left the page loading')
+      assert.equal(searchCalls().length, beforeEmpty)
+
+      searchFixture.delays.set('slow-search', 500)
+      await change('.search-input input', 'slow-search')
+      await click('.search-btn')
+      await eventually(() => searchCalls().at(-1).searchText === 'slow-search', 'Slow search did not start')
+      await change('.search-input input', 'fast-search')
+      await click('.search-btn')
+      await evaluateUntil('document.querySelector(".search .chapter-list-box")?.textContent.includes("fast-search")', 'Latest chapter search did not render')
+      await delay(550)
+      assert.match(await evaluate('document.querySelector(".search .chapter-list-box").textContent'), /fast-search/)
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

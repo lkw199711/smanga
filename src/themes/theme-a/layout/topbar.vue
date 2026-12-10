@@ -69,11 +69,13 @@ import { set_theme } from '@/style/theme'
 import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
+import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
 
 const router = useRouter()
 const route = useRoute()
 const { locale } = useI18n()
 const keyword = ref('')
+const navigateSearch = useThemeSearchNavigation()
 const showThemeSwitch = ref(false)
 const searchInputRef = ref<HTMLInputElement>()
 
@@ -143,9 +145,7 @@ const currentLanguage = computed(() => {
 })
 
 function doSearch() {
-	if (keyword.value.trim()) {
-		router.push({ path: '/t/search', query: { q: keyword.value.trim() } })
-	}
+	return navigateSearch(keyword.value)
 }
 
 // 主题按钮

@@ -155,6 +155,7 @@ import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import './dark-overrides.css'
 import { useThemeUiStore } from '@/store/theme-ui'
+import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
 
 const themeUi = useThemeUiStore()
 const refreshKey = computed(() => themeUi.contentRevision)
@@ -388,6 +389,7 @@ function onUserClickOutside(e: MouseEvent) {
 }
 
 const keyword = ref((route.query.q as string) || '')
+const navigateSearch = useThemeSearchNavigation()
 watch(
 	() => route.query.q,
 	(v) => {
@@ -396,8 +398,7 @@ watch(
 )
 
 function goSearch() {
-	if (!keyword.value.trim()) return
-	router.push({ path: '/t/search', query: { q: keyword.value.trim() } })
+	return navigateSearch(keyword.value)
 }
 
 function toggleView() {
