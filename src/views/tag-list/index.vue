@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <BatchToolbar :batch="batch" kind="manga" :rows="mangaList" :scope="tagIds" :refresh="refreshBatch" />
+    <BatchToolbar :batch="batch" kind="manga" :rows="mangaList" :scope="tagIds" :disabled="loading" :refresh="refreshBatch" />
     <div class="manga-list">
         <div :class="['manga-list-box', { block: config.viewType === 'list' }]">
             <manga v-for="mangaItem in mangaList" v-batch-item="batch.item('manga', mangaItem)" :key="mangaItem.mangaId" :viewType="config.viewType"
@@ -26,7 +26,7 @@
     </div>
 
     <!--分页组件-->
-    <media-pager ref="pager" :page="page" :page-size="browse.mangaListPageSize" :count="count"
+    <media-pager v-if="tagIds && !loading && count > 0" ref="pager" :page="page" :page-size="activePageSize" :count="count"
         :page-size-config="browse.mangaListPageSizes" @page-change="page_change" />
 
     <!--功能菜单-->
@@ -51,6 +51,9 @@ let mangaInfo = ref<mangaType>();
 let rightSidebarVisible = ref(false);
 
 const page = ref(1);
+const activePageSize = ref(browse.mangaListPageSize);
+const loading = ref(false);
+let loadSequence = 0;
 // 漫画列表
 let mangaList = ref<mangaType[]>([]);
 const count = ref(0);
@@ -93,13 +96,13 @@ function context_menu(mangaItem: mangaType) {
 watch(
     () => userConfig.order,
     () => {
-        page_change(1, browse.mangaListPageSize);
+        page_change(1, activePageSize.value);
     }
 );
 
 async function onChange(tagItem: tagItemType, status: boolean) {
     tagItem.checked = status;
-    page_change(page.value, browse.mangaListPageSize);
+    await page_change(1, activePageSize.value);
 }
 
 onMounted(() => {
@@ -115,33 +118,37 @@ onMounted(() => {
  * @param page
  * @param pageSize
  */
-async function page_change(
-    pageC = 1,
-    pageSize: number = 10
-) {
+async function page_change(pageC = 1, pageSize = activePageSize.value) {
+    const sequence = ++loadSequence;
+    const ids = tagIds.value;
     page.value = pageC;
+    activePageSize.value = pageSize;
     mangaList.value = [];
+    count.value = 0;
+    loading.value = Boolean(ids);
+    if (!ids) return;
 
-    if (tagIds.value === '') {
-        count.value = 0;
-        return;
-    } else {
-        const res = await mangaApi.get_by_tags(tagIds.value, page.value, pageSize, browse.orderBy);
+    try {
+        const res = await mangaApi.get_by_tags(ids, pageC, pageSize, userConfig.order);
+        if (sequence !== loadSequence) return;
         mangaList.value = res.list;
         count.value = res.count;
+        browse.mangaListPage = pageC;
+        browse.mangaListPageSizeCache = pageSize;
+    } catch {
+        // Keep the new selection empty if its request fails.
+    } finally {
+        if (sequence === loadSequence) loading.value = false;
     }
-    
-    browse.mangaListPage = page.value;
-    browse.mangaListPageSizeCache = pageSize;
 }
 
 const batch = useBatchSelection()
 
 function refreshBatch() {
   return refreshBatchPage(
-    (p) => page_change(p, browse.mangaListPageSize),
+    (p) => page_change(p, activePageSize.value),
     page.value,
-    () => Math.ceil(count.value / browse.mangaListPageSize),
+    () => Math.ceil(count.value / activePageSize.value),
   )
 }
 </script>
