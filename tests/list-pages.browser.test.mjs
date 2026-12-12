@@ -58,6 +58,30 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
     mangaName: index < 24 ? `Recent book ${index + 1}` : `Rare title ${index + 1}`,
     createTime: new Date(Date.now() - (index === 25 ? 40 : index) * 86_400_000).toISOString(),
   }))
+  let bookmarkRows = Array.from({ length: 26 }, (_, index) => ({
+    ...fixtureChapter,
+    bookmarkId: 700 + index,
+    chapterId: 800 + index,
+    mangaId: 900 + index,
+    mangaName: index < 24 ? `Saved book ${index + 1}` : `Rare bookmark ${index + 1}`,
+    page: index + 1,
+  }))
+  let mangaCollections = Array.from({ length: 28 }, (_, i) => ({
+    ...fixtureManga,
+    collectId: i + 1,
+    mangaId: i + 1,
+    mangaName: i === 0 ? fixtureManga.mangaName : ('Long manga title '.repeat(10) + (i + 1)),
+    collectTime: '2025-03-01',
+  }))
+  let chapterCollections = Array.from({ length: 18 }, (_, i) => ({
+    ...fixtureChapter,
+    collectId: 201 + i,
+    chapterId: i + 1,
+    collectType: 'chapter',
+    mangaName: fixtureManga.mangaName,
+    chapterName: i === 0 ? fixtureChapter.chapterName : ('Long chapter title '.repeat(10) + (i + 1)),
+    collectTime: '2025-03-01',
+  }))
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const endpoint = url.pathname.replace(/^\/api\//, '')
@@ -116,6 +140,16 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
         const previousLength = historyRows.length
         historyRows = historyRows.filter(row => !ids.has(row.chapterId))
         return json({ count: previousLength - historyRows.length })
+      } else if (endpoint === 'bookmark') {
+        const matching = bookmarkRows.filter(row => row.mangaName.toLowerCase().includes((params.keyword ?? '').toLowerCase()))
+        count = matching.length
+        list = matching.slice(offset, offset + size)
+      } else if (endpoint.startsWith('bookmark/') && endpoint.endsWith('/batch')) {
+        const ids = new Set(endpoint.split('/')[1].split(',').map(Number))
+        recorded.bookmarkIds = [...ids]
+        const previousLength = bookmarkRows.length
+        bookmarkRows = bookmarkRows.filter(row => !ids.has(row.bookmarkId))
+        return json({ count: previousLength - bookmarkRows.length })
       } else if (endpoint === 'manga') {
         const isFeedLibrary = Number(params.mediaId) === feedLibraryId
         if (isFeedLibrary && page === feedFixture.failedPage) {
@@ -132,20 +166,22 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
         }))
         return
       } else if (endpoint === 'collect-manga') {
-        count = 28
-        list = slice(count, id => ({
-          ...fixtureManga, collectId: id, mangaId: id,
-          mangaName: id === 1 ? fixtureManga.mangaName : ('Long manga title '.repeat(10) + id),
-          collectTime: '2025-03-01',
-        }))
+        count = mangaCollections.length
+        list = mangaCollections.slice(offset, offset + size)
       } else if (endpoint === 'collect-chapter') {
-        count = 18
-        list = slice(count, id => ({
-          ...fixtureChapter, collectId: id, chapterId: id, collectType: 'chapter',
-          mangaName: fixtureManga.mangaName,
-          chapterName: id === 1 ? fixtureChapter.chapterName : ('Long chapter title '.repeat(10) + id),
-          collectTime: '2025-03-01',
-        }))
+        const ordered = params.order === 'numberDesc' ? chapterCollections.toReversed() : chapterCollections
+        count = ordered.length
+        list = ordered.slice(offset, offset + size)
+      } else if (endpoint === 'collect/batch-delete') {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const { collectIds } = JSON.parse(body)
+        recorded.collectIds = collectIds
+        const ids = new Set(collectIds)
+        const previousCount = mangaCollections.length + chapterCollections.length
+        mangaCollections = mangaCollections.filter(row => !ids.has(row.collectId))
+        chapterCollections = chapterCollections.filter(row => !ids.has(row.collectId))
+        return json({ count: previousCount - mangaCollections.length - chapterCollections.length })
       }
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 200, list, count }))
       return
@@ -429,17 +465,17 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
     })
 
     await t.test('loads each collection tab once and reuses the library cover cache', async () => {
-      for (const [name, width, height] of [['a', 390, 680], ['b', 1135, 920], ['d', 1200, 870]]) {
+      for (const [name, width, height] of [['A', 390, 680], ['B', 1135, 920], ['D', 1200, 870]]) {
         await viewport(width, height)
         const mangaStart = calls('collect-manga').length
         const chapterStart = calls('collect-chapter').length
-        await show(name)
-        await evaluateUntil('Boolean(document.querySelector(".touch-dom .t-cover[style*=blob]"))', 'Manga collection covers did not render')
+        await evaluate(`window.showCollectRoute('${name}', ${width < 768})`)
+        await evaluateUntil(`Boolean(document.querySelector('.collect-page--${name.toLowerCase()} .collect-cover[style*=blob]'))`, 'Manga collection covers did not render')
         await delay(400)
         assert.equal(calls('collect-manga').length - mangaStart, 1, name + ' manga requests')
         assert.equal(calls('image/cover/manga/1').length, 1, name + ' manga cover cache')
-        await click('.t-tab:nth-child(2)')
-        await evaluateUntil('Boolean(document.querySelector(".t-chapter-item .t-cover[style*=blob]"))', 'Chapter collection covers did not render')
+        await click('.collect-tabs .t-tab:nth-child(2)')
+        await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item .t-cover[style*=blob]"))', 'Chapter collection covers did not render')
         await delay(400)
         assert.equal(calls('collect-chapter').length - chapterStart, 1, name + ' chapter requests')
         assert.equal(calls('image/cover/chapter/1').length, 1, name + ' chapter cover cache')
@@ -464,6 +500,97 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await evaluate('window.reverseChapterOrder()')
       await eventually(() => calls('collect-chapter').length > chapterStart, 'Legacy chapter sort did not reload')
       assert.equal(calls('collect-chapter').at(-1).order, 'nameDesc')
+    })
+
+    await t.test('collection tabs stay available while sorting and selecting in A, B, and D', async () => {
+      for (const [theme, width] of [['A', 320], ['B', 390], ['D', 390], ['A', 1200], ['B', 1200], ['D', 1200]]) {
+        const mobile = width < 768
+        const hasDesktopSort = !mobile && theme !== 'B'
+        await viewport(width, 780)
+        await evaluate(`window.showCollectRoute('${theme}', ${mobile})`)
+        const header = `${mobile ? `.s${theme.toLowerCase()}-mobile-header` : '.collect-page'} .list-page-header`
+        const sort = `${header} button[aria-label="排序"]`
+        const batch = `${header} .batch-toolbar-trigger button`
+        const select = '.collect-page select[aria-label="收藏排序方式"]'
+        const mangaTab = `${header} .collect-tabs .t-tab:first-child`
+        const chapterTab = `${header} .collect-tabs .t-tab:last-child`
+        const prefix = `.s${theme.toLowerCase()}`
+        const topbarSort = `${prefix}-topbar ${prefix}-sort-btn`
+        const topbarOptions = `${prefix}-sort-dropdown ${prefix}-sort-item`
+        const tabsVisible = () => evaluate(`(() => {
+          return ['${mangaTab}', '${chapterTab}'].every(selector => {
+            const tab = document.querySelector(selector)
+            if (!tab || tab.closest('[inert]')) return false
+            const { left, right, top, bottom, width } = tab.getBoundingClientRect()
+            return width > 0 && left >= 0 && right <= innerWidth && top >= 0 && bottom <= innerHeight
+          })
+        })()`)
+        const selectTopbarSort = async (label, expectedOption, otherTabOption) => {
+          assert.equal(await evaluate(`document.querySelector(${JSON.stringify(sort)}) === null`), true)
+          await click(topbarSort)
+          assert.ok(await tabsVisible(), 'Collection tabs disappeared during sorting')
+          const options = await evaluate(`[...document.querySelectorAll('${topbarOptions}')].map(option => option.textContent.trim())`)
+          assert.ok(options.includes(expectedOption))
+          assert.ok(!options.includes(otherTabOption))
+          await evaluate(`[...document.querySelectorAll('${topbarOptions}')]
+            .find(option => option.textContent.trim() === ${JSON.stringify(label)}).click()`)
+        }
+
+        await evaluateUntil(`Boolean(document.querySelector('.collect-page--${theme.toLowerCase()} .collect-card'))`, `${theme} collection did not load`)
+        assert.ok(await tabsVisible())
+        if (hasDesktopSort) {
+          await selectTopbarSort('名称 Z-A', '章节更新时间', '章节号')
+        } else {
+          await click(sort)
+          assert.ok(await tabsVisible(), 'Collection tabs disappeared during sorting')
+          await change(select, 'nameDesc', 'change')
+        }
+        await eventually(() => calls('collect-manga').at(-1)?.order === 'nameDesc', 'Manga collection sort was not submitted')
+        assert.equal(calls('collect-manga').at(-1).page, '1')
+        await evaluateUntil(`!document.querySelector('${batch}').disabled`, 'Manga collection did not finish sorting')
+
+        await click(batch)
+        assert.ok(await tabsVisible(), 'Collection tabs disappeared during selection')
+        await click('.collect-grid .collect-card:first-child')
+        assert.equal(await evaluate('document.querySelectorAll(".collect-grid [data-batch-selected=true]").length'), 1)
+        await click(chapterTab)
+        await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item"))', 'Chapters could not be opened from selection mode')
+        assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
+        assert.equal(await evaluate('document.querySelectorAll(".collect-page [data-batch-selected=true]").length'), 0)
+
+        if (hasDesktopSort) {
+          assert.match(await evaluate(`document.querySelector('${topbarSort}').textContent`), /章节号/)
+          await selectTopbarSort('章节号 倒序', '章节号', '章节更新时间')
+          assert.match(await evaluate(`document.querySelector('${topbarSort}').textContent`), /章节号 倒序/)
+        } else {
+          await click(sort)
+          await change(select, 'numberDesc', 'change')
+        }
+        await eventually(() => calls('collect-chapter').at(-1)?.order === 'numberDesc', 'Chapter collection sort was not submitted')
+        assert.equal(calls('collect-chapter').at(-1).page, '1')
+        await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item"))', 'Sorted chapters did not load')
+        await click(mangaTab)
+        await evaluateUntil('Boolean(document.querySelector(".collect-grid .collect-card"))', 'Manga tab was not restored')
+        assert.equal(calls('collect-manga').at(-1).order, 'nameDesc')
+        if (hasDesktopSort) {
+          assert.match(await evaluate(`document.querySelector('${topbarSort}').textContent`), /名称 Z-A/)
+        }
+
+        if (theme === 'D' && !mobile) {
+          await click(chapterTab)
+          await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item"))', 'Chapter tab was not restored')
+          assert.equal(calls('collect-chapter').at(-1).order, 'numberDesc')
+          await click(batch)
+          await click('.collect-chapters .t-chapter-item:first-child')
+          const action = '.collect-page .batch-toolbar-panel .list-page-action--danger'
+          assert.equal(await evaluate(`document.querySelector('${action}').textContent`), '取消收藏')
+          await click(action)
+          await evaluateUntil(`Boolean([...document.querySelectorAll('.el-dialog__title')].find(title => title.textContent === '取消收藏'))`, 'Unfavorite dialog did not open')
+          await click('.el-dialog__footer .el-button--danger')
+          await evaluateUntil(`document.querySelector('${header} .list-page-count')?.textContent === '17'`, 'Unfavorite did not update the chapter count')
+          assert.deepEqual(calls('collect/batch-delete').at(-1)?.collectIds, [218])
+        }
+      }
     })
 
     await t.test('legacy tags restore selected tags and page, clamp a shortened list, and reset on change', async () => {
@@ -515,7 +642,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         await evaluate(`window.showHistoryRoute('${theme}', ${mobile})`)
         const header = `${mobile ? `.s${theme.toLowerCase()}-mobile-header` : '.history-page'} .list-page-header`
         const filter = `${header} button[aria-controls]`
-        const search = `${header} .history-search`
+        const search = `${header} .list-page-search`
         const batch = `${header} .batch-toolbar-trigger button`
         const panel = '.history-page .history-periods'
         const items = `.history-page .t-history-item--${theme}`
@@ -556,6 +683,56 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
           await click('.el-dialog__footer .el-button:not(.el-button--danger)')
           await evaluateUntil(`!document.querySelector('${batch}').disabled`, 'Batch mode stayed locked after cancellation')
           await click(batch)
+        }
+      }
+    })
+
+    await t.test('bookmarks share server-side search and batch deletion in A, B, and D', async () => {
+      for (const [theme, mobile] of [['A', true], ['B', false], ['D', true]]) {
+        await viewport(mobile ? 390 : 1200, 740)
+        await evaluate(`window.showBookmarkRoute('${theme}', ${mobile})`)
+        const header = `${mobile ? `.s${theme.toLowerCase()}-mobile-header` : '.bookmark-page'} .list-page-header`
+        const filter = `${header} button[aria-controls]`
+        const search = `${header} .list-page-search`
+        const batch = `${header} .batch-toolbar-trigger button`
+        const items = `.bookmark-page .t-bookmark-item--${theme}`
+        await evaluateUntil(`Boolean(document.querySelector('${items}'))`, `${theme} bookmarks did not load`)
+        assert.equal(await evaluate(`document.querySelector('${header} .list-page-count').textContent`), '26')
+        assert.equal(await evaluate(`document.querySelector('.bookmark-page').textContent.includes('Rare bookmark')`), false)
+
+        if (theme === 'A') {
+          await delay(180)
+          await click('.bookmark-page .media-pager__button[aria-label="下一页"]')
+          await eventually(() => calls('bookmark').at(-1)?.page === '2', 'Bookmarks did not paginate before searching')
+        }
+        await click(filter)
+        assert.ok(await evaluate(`document.getElementById(document.querySelector('${filter}').getAttribute('aria-controls')).contains(document.querySelector('${search}'))`))
+        assert.equal(await evaluate('document.querySelector(".bookmark-page .list-page-panel--open")'), null)
+        await change(`${search} input`, '  Rare bookmark  ')
+        await click(`${search} button[type=submit]`)
+        await evaluateUntil(`document.querySelector('${items} .t-bookmark-item__title')?.textContent === 'Rare bookmark 25'`, 'Search did not find bookmarks outside the original page')
+        assert.deepEqual([calls('bookmark').at(-1).page, calls('bookmark').at(-1).keyword], ['1', 'Rare bookmark'])
+        assert.equal(await evaluate(`document.querySelector('${header} .list-page-count').textContent`), '2')
+        assert.equal(await evaluate(`document.querySelector('${items} .t-bookmark-item__page').textContent`), 'P25')
+
+        await click(batch)
+        assert.ok(await evaluate(`document.querySelector('${filter}').disabled`))
+        await click(`${header} button[aria-label="全选当前页"]`)
+        assert.equal(await evaluate(`document.querySelectorAll('${items}[data-batch-selected=true]').length`), 2)
+        if (theme === 'D') {
+          await click(`${items}:first-child`)
+          await click('.bookmark-page .batch-toolbar-panel .list-page-action--danger')
+          await evaluateUntil(`Boolean([...document.querySelectorAll('.el-dialog__title')].find(title => title.textContent === '删除书签'))`, 'Bookmark deletion dialog did not open')
+          await click('.el-dialog__footer .el-button--danger')
+          await evaluateUntil(`document.querySelector('${header} .list-page-count')?.textContent === '1'`, 'Batch deletion did not refresh the matching bookmarks')
+          assert.deepEqual(calls('bookmark/725/batch').at(-1).bookmarkIds, [725])
+          assert.equal(calls('bookmark').at(-1).keyword, 'Rare bookmark')
+        } else {
+          await click(batch)
+          await click(filter)
+          await click(`${search} button[aria-label="清空搜索"]`)
+          await evaluateUntil(`document.querySelector('${header} .list-page-count')?.textContent === '26'`, 'Clearing the search did not restore all bookmarks')
+          assert.equal(calls('bookmark').at(-1).keyword, undefined)
         }
       }
     })

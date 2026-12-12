@@ -58,7 +58,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import type { ThemeKey } from '@/themes/store'
@@ -71,6 +71,7 @@ import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
+import { collectionTabKey } from '@/themes/composables/use-collection-tab'
 import MangaListLayoutToggle from '@/themes/components/manga-list-layout-toggle.vue'
 
 const router = useRouter()
@@ -221,8 +222,11 @@ const sortOrderLabels: Record<string, string> = {
 	chapterUpdateDesc: '章节更新时间 倒序',
 }
 
+const collectionTab = inject(collectionTabKey)
 const sortType = computed<'manga' | 'chapter'>(() => {
 	switch (route.name) {
+		case 't-collect':
+			return collectionTab?.value ?? 'manga'
 		case 't-manga-info':
 		case 't-chapter-list':
 		case 't-bookmark':

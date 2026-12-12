@@ -17,12 +17,14 @@ import TaSidebar from './sidebar.vue'
 import TaTopbar from './topbar.vue'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
+import { provideCollectionTab } from '@/themes/composables/use-collection-tab'
 import { useThemeUiStore } from '@/store/theme-ui'
 import { config } from '@/store'
 import './dark-overrides.css'
 
 const themeUi = useThemeUiStore()
 const refreshKey = computed(() => themeUi.contentRevision)
+provideCollectionTab()
 
 const { isDarkMode: isDark } = useColorTheme()
 

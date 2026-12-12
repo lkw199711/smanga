@@ -8,9 +8,6 @@ import useBrowseStore from '@/store/browse'
 import useCollectStore from '@/views/collect/collect-store'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
-import CollectA from '@/themes/theme-a/pages/collect.vue'
-import CollectB from '@/themes/theme-b/pages/collect.vue'
-import CollectD from '@/themes/theme-d/pages/collect.vue'
 import LegacyCollect from '@/views/collect/index.vue'
 import LegacyTagList from '@/views/tag-list/index.vue'
 import LegacyMangaList from '@/views/manga-list/index.vue'
@@ -38,7 +35,7 @@ const MangaDetail = {
   },
 }
 const pages: Record<string, Component> = {
-  a: CollectA, b: CollectB, d: CollectD, library: Library,
+  library: Library,
   legacy: LegacyCollect,
   route: RouterView,
 }
@@ -65,6 +62,8 @@ const router = createRouter({
         { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' }, meta: { mobileHeaderActions: true } },
         { path: 'media/:mediaId', name: 't-manga-list', component: ThemeBridge, props: { page: 'manga-list' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'history', name: 't-history', component: ThemeBridge, props: { page: 'history' }, meta: { mobileHeaderActions: 'full' } },
+        { path: 'bookmark', name: 't-bookmark', component: ThemeBridge, props: { page: 'bookmark' }, meta: { mobileHeaderActions: 'full' } },
+        { path: 'collect', name: 't-collect', component: ThemeBridge, props: { page: 'collect' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },
@@ -118,6 +117,22 @@ Object.assign(window, {
     config.isMobile = mobile
     useSessionStore().role = 'user'
     await router.push('/t/history')
+    current.value = 'route'
+  },
+  async showBookmarkRoute(theme: ShellTheme, mobile: boolean) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    useSessionStore().role = 'user'
+    await router.push('/t/bookmark')
+    current.value = 'route'
+  },
+  async showCollectRoute(theme: ShellTheme, mobile: boolean) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    useSessionStore().role = 'user'
+    userConfig.order = 'updateTimeDesc'
+    userConfig.chapterOrder = 'number'
+    await router.push('/t/collect')
     current.value = 'route'
   },
   backFromDetail() {

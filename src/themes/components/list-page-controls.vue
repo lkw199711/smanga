@@ -1,7 +1,12 @@
 <template>
   <div class="list-page-controls" :class="{ 'list-page-controls--mobile': mobile }">
     <Teleport :to="mobileHeaderActions" :disabled="!mobileHeaderActions">
-      <div class="list-page-header" :class="{ 'list-page-header--mobile': mobile, 'list-page-header--batch': batch.active.value, 'list-page-header--filter': filterOpen }">
+      <div class="list-page-header" :class="{
+        'list-page-header--mobile': mobile,
+        'list-page-header--batch': batch.active.value,
+        'list-page-header--filter': filterOpen,
+        'list-page-header--persistent': slots.persistent,
+      }">
         <div class="list-page-header-main" :inert="filterOpen">
           <div class="list-page-header-track">
             <div class="list-page-header-title" :inert="batch.active.value">
@@ -23,10 +28,10 @@
                 type="button"
                 class="list-page-filter-button"
                 :class="filterToggleClass"
-                aria-label="筛选"
+                :aria-label="filterButtonLabel"
                 :aria-expanded="filterOpen"
                 :aria-controls="filterId"
-                title="打开筛选"
+                :title="`打开${filterButtonLabel}`"
                 :disabled="batch.active.value || filterOpen"
                 @click="openFilter"
               >
@@ -34,7 +39,7 @@
                   <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
                 </svg>
                 <span v-else :class="`${filterToggleClass}-icon`" aria-hidden="true">🔎</span>
-                <span class="list-page-filter-label">筛选</span>
+                <span class="list-page-filter-label">{{ filterButtonLabel }}</span>
                 <span v-if="hasFilter" :class="`t${variant}-filter-dot`" aria-hidden="true"></span>
               </button>
             </div>
@@ -56,6 +61,7 @@
         <div
           v-if="hasFilterControls"
           ref="filterHeader"
+          :id="slots.filter ? undefined : filterId"
           class="list-page-header-search"
           role="group"
           :aria-label="filterLabel"
@@ -64,7 +70,9 @@
           @keydown.esc.stop="closeFilter"
         >
           <div class="list-page-search-field">
-            <slot name="search" :submit-search="submitSearch" />
+            <slot name="search" :submit-search="submitSearch">
+              <span class="list-page-filter-heading">{{ filterLabel }}</span>
+            </slot>
           </div>
           <button type="button" class="list-page-filter-button" :class="filterToggleClass" :disabled="!filterOpen" @click="closeFilter">
             <svg v-if="variant === 'd'" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -73,6 +81,9 @@
             <span v-else :class="`${filterToggleClass}-icon`" aria-hidden="true">🔎</span>
             <span>退出</span>
           </button>
+        </div>
+        <div v-if="slots.persistent" class="list-page-header-persistent">
+          <slot name="persistent" />
         </div>
       </div>
     </Teleport>
@@ -86,8 +97,8 @@
       :class="{ 'list-page-panel--open': panelOpen, 'list-page-panel--filter': filterOpen }"
       :style="{ bottom: filterOpen && keyboardInset ? `${keyboardInset}px` : undefined }"
     >
-      <section v-show="filterOpen" :id="filterId" class="list-page-filter" :aria-label="filterPanelLabel" @keydown.esc.stop="closeFilter">
-        <slot name="filter" />
+      <section v-if="slots.filter" v-show="filterOpen" :id="filterId" class="list-page-filter" :aria-label="filterPanelLabel" @keydown.esc.stop="closeFilter">
+        <slot name="filter" :close-filter="closeFilter" />
       </section>
       <div ref="batchTarget" />
     </div>
@@ -101,21 +112,22 @@ import { mobileHeaderActionsKey, mobileHeaderMenuKey } from '@/themes/composable
 import type { BatchKind, BatchRow, BatchSelection } from '@/themes/composables/use-batch-selection'
 import BatchToolbar from './batch-toolbar.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   variant: 'a' | 'b' | 'd'
   title: string
   total: number
   kind: BatchKind
   countLabel: string
   filterLabel: string
-  filterPanelLabel: string
+  filterButtonLabel?: string
+  filterPanelLabel?: string
   hasFilter?: boolean
   batch: BatchSelection
   rows: BatchRow[]
   scope: string
   loading: boolean
   refresh: () => unknown | Promise<unknown>
-}>()
+}>(), { filterButtonLabel: '筛选' })
 const slots = useSlots()
 const hasFilterControls = Boolean(slots.search || slots.filter)
 const emit = defineEmits<{ search: [] }>()
@@ -124,7 +136,7 @@ const mobileMenuOpen = inject(mobileHeaderMenuKey, null)
 const mobile = mobileHeaderActions !== null
 const filterId = useId()
 const filterOpen = ref(false)
-const panelOpen = computed(() => filterOpen.value || props.batch.active.value)
+const panelOpen = computed(() => (filterOpen.value && Boolean(slots.filter)) || props.batch.active.value)
 const filterButton = ref<HTMLButtonElement | null>(null)
 const filterHeader = ref<HTMLElement | null>(null)
 const filterToggleClass = computed(() => `t${props.variant}-filter-toggle`)
@@ -223,6 +235,15 @@ function submitSearch() {
   border: 0;
 }
 
+.list-page-header--persistent { padding-bottom: 0; }
+.list-page-header--persistent:not(.list-page-header--mobile) {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--list-control-bg);
+}
+.list-page-header-persistent { grid-row: 2; min-width: 0; }
+
 .list-page-header-main,
 .list-page-header-search {
   display: flex;
@@ -238,6 +259,7 @@ function submitSearch() {
 .list-page-header--filter .list-page-header-search { transform: translateX(0); opacity: 1; }
 .list-page-header-search > button { flex-shrink: 0; white-space: nowrap; }
 .list-page-search-field { flex: 1; min-width: 0; }
+.list-page-filter-heading { font-weight: 600; }
 .list-page-header--mobile .list-page-header-main,
 .list-page-header--mobile .list-page-header-search { gap: 0.5rem; }
 .list-page-header--mobile .list-page-search-field input { font-size: max(16px, 1.5rem); }

@@ -18,17 +18,13 @@
     @search="applyFilters(keyword, filters.days)"
   >
     <template #search="{ submitSearch }">
-      <form class="history-search" @submit.prevent="submitSearch">
-        <input
-          v-model="keyword"
-          aria-label="按漫画名称搜索历史记录"
-          placeholder="搜索漫画名称"
-          enterkeyhint="search"
-          maxlength="200"
-        />
-        <button v-if="keyword" type="button" class="history-search-clear" aria-label="清空搜索" @click="clearKeyword">×</button>
-        <button type="submit" class="list-page-action">搜索</button>
-      </form>
+      <ListPageSearch
+        v-model="keyword"
+        label="按漫画名称搜索历史记录"
+        placeholder="搜索漫画名称"
+        @search="submitSearch"
+        @clear="applyFilters('', filters.days)"
+      />
     </template>
 
     <template #filter>
@@ -80,6 +76,7 @@ import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
 import HistoryItem from '@/themes/components/history-item.vue'
 import ListPageControls from '@/themes/components/list-page-controls.vue'
+import ListPageSearch from '@/themes/components/list-page-search.vue'
 import { useGoRead, useListPage } from '@/themes/composables'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
 import { openThemeContextMenu } from '@/themes/context-menu'
@@ -132,11 +129,6 @@ function applyFilters(nextKeyword: string, days: PeriodDays) {
   filters.value = { keyword: name, days, readSince }
 }
 
-function clearKeyword() {
-  keyword.value = ''
-  applyFilters('', filters.value.days)
-}
-
 function refreshBatch() {
   return refreshBatchPage(pageChange, page.value, () => Math.ceil(count.value / pageSize.value))
 }
@@ -148,37 +140,5 @@ function refreshBatch() {
 .history-page-list { display: flex; flex-direction: column; gap: 1rem; }
 .history-page-empty { padding: 6rem 0; text-align: center; color: var(--fg2, #6b7280); }
 
-.history-search {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-width: 0;
-  padding: 0.25rem 0.3rem 0.25rem 1rem;
-  border: 1px solid var(--list-control-border);
-  border-radius: 999px;
-  background: var(--list-control-bg);
-}
-.history-search:focus-within { border-color: var(--list-control-accent); }
-.history-search input {
-  flex: 1;
-  min-width: 0;
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--list-control-text);
-  font: inherit;
-}
-.history-search-clear {
-  flex: none;
-  align-self: stretch;
-  width: 2.4rem;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--list-control-text);
-  font: inherit;
-  cursor: pointer;
-}
 .history-periods { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 </style>

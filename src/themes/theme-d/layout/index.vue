@@ -158,9 +158,11 @@ import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-stat
 import './dark-overrides.css'
 import { useThemeUiStore } from '@/store/theme-ui'
 import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
+import { provideCollectionTab } from '@/themes/composables/use-collection-tab'
 
 const themeUi = useThemeUiStore()
 const refreshKey = computed(() => themeUi.contentRevision)
+const collectionTab = provideCollectionTab()
 
 const router = useRouter()
 const route = useRoute()
@@ -510,6 +512,8 @@ const sortOrderLabels: Record<string, string> = {
 
 const sortType = computed<'manga' | 'chapter'>(() => {
 	switch (route.name) {
+		case 't-collect':
+			return collectionTab.value
 		case 't-manga-info':
 		case 't-chapter-list':
 		case 't-bookmark':
