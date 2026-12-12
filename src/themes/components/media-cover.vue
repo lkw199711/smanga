@@ -7,6 +7,7 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import imageApi from '@/api/image'
+import { coverCompressionSignature } from '@/utils/cover-compression'
 
 const props = withDefaults(
 	defineProps<{
@@ -106,6 +107,15 @@ watch(
 		startObserving()
 	}
 )
+
+watch(coverCompressionSignature, () => {
+	if (!props.coverKind) return
+	if (src.value) void load()
+	else {
+		cancelLoad()
+		startObserving()
+	}
+})
 
 const gradient = computed(() => {
 	const n = Math.abs(Number(props.seed) || 0)

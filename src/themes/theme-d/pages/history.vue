@@ -1,6 +1,5 @@
 <template>
-	<div class="td-history"
-		v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
+	<div class="td-history">
 		<h2 class="td-page-title">阅读历史</h2>
 
 		<BatchToolbar :batch="batch" kind="history" :rows="list" :disabled="loading" :refresh="refreshBatch" />

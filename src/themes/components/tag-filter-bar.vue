@@ -14,13 +14,13 @@
     </div>
     <div class="tm-tag-filter-bar__actions" v-if="selectedIds.length > 0">
       <button class="tm-tag-filter-bar__clear" @click="clearAll">清除筛选</button>
-      <span class="tm-tag-filter-bar__hint">已选 {{ selectedIds.length }} 个标签<span v-if="selectedIds.length > 1">（同时匹配）</span></span>
+      <span class="tm-tag-filter-bar__hint">已选 {{ selectedIds.length }} 个标签</span>
     </div>
   </div>
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue'
+import { ref, watch } from 'vue'
 import TagChip from './tag-chip.vue'
 
 export interface TagItem {
@@ -40,21 +40,30 @@ const emit = defineEmits<{
   change: [ids: number[]]
 }>()
 
-const selectedIds = computed(() => props.modelValue ?? [])
+const selectedIds = ref<number[]>(props.modelValue || [])
+
+watch(
+  () => props.modelValue,
+  (v) => { selectedIds.value = v || [] }
+)
 
 function isSelected(id: number): boolean {
   return selectedIds.value.includes(id)
 }
 
 function toggle(id: number) {
-  const ids = isSelected(id)
-    ? selectedIds.value.filter(selected => selected !== id)
-    : [...selectedIds.value, id]
-  emit('update:modelValue', ids)
-  emit('change', ids)
+  const idx = selectedIds.value.indexOf(id)
+  if (idx >= 0) {
+    selectedIds.value.splice(idx, 1)
+  } else {
+    selectedIds.value.push(id)
+  }
+  emit('update:modelValue', [...selectedIds.value])
+  emit('change', [...selectedIds.value])
 }
 
 function clearAll() {
+  selectedIds.value = []
   emit('update:modelValue', [])
   emit('change', [])
 }

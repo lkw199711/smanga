@@ -18,12 +18,16 @@
 export default { name: 'browse' };
 </script>
 <script setup lang="ts">
+import { onBeforeUnmount, onMounted } from 'vue';
 import { config } from '@/store';
 import browseTop from '@/layout/components/browse-top.vue';
 import useBrowseStore from '@/store/browse';
 import androidSeat from '@/layout/components/android-seat.vue';
+import { readerImageQualityOverride, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
 const browse = useBrowseStore();
+onMounted(() => { void refreshReaderCompressionAvailability(); });
+onBeforeUnmount(() => { readerImageQualityOverride.value = undefined; });
 
 function context_menu() {
 	config.rightSidebar = true;

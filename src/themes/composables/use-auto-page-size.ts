@@ -13,16 +13,14 @@ import type { PageSizeKind } from './use-page-size'
 
 export interface AutoPageSizeOptions {
 	kind?: MaybeRefOrGetter<PageSizeKind>
-	/** Header before any conditional controls above the list on mobile. */
-	mobileHeader?: Ref<HTMLElement | null>
-	/** Header used as a stable anchor even if tools above the list mount later. */
+	/** Header used to anchor the measurement before the list renders. */
 	layoutHeader?: Ref<HTMLElement | null>
+	/** Estimate row sizes independently of the currently loaded results. */
+	useItemEstimate?: boolean
 	/** Space kept for the pager below the list, in CSS pixels. */
 	bottomReserve?: MaybeRefOrGetter<number>
 	/** Expected row height used before real list data exists. */
 	estimatedItemHeight?: MaybeRefOrGetter<number>
-	/** The card/list styles define the row height independently of loaded data. */
-	useItemEstimate?: boolean
 	maxPageSize?: number
 }
 
@@ -58,11 +56,13 @@ function findScrollPort(element: HTMLElement): HTMLElement | null {
 	return null
 }
 
-function hasVisibleMobileNav() {
+function visibleMobileNavHeight() {
 	const nav = document.querySelector<HTMLElement>(MOBILE_NAV_SELECTOR)
-	if (!nav) return false
+	if (!nav) return 0
 	const style = getComputedStyle(nav)
-	return style.display !== 'none' && style.visibility !== 'hidden' && nav.getBoundingClientRect().height > 0
+	if (style.display === 'none' || style.visibility === 'hidden') return 0
+	const rect = nav.getBoundingClientRect()
+	return rect.height > 0 ? rect.height : 0
 }
 
 function firstRowColumnCount(rects: DOMRect[]) {
@@ -200,8 +200,8 @@ export function useAutoPageSize(
 		const renderedWidth = rects.length
 			? Math.max(1, Math.min(...rects.map(rect => rect.width)))
 			: estimatedWidth
-		const configuredItemHeight = Number(toValue(options.estimatedItemHeight))
 		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
+		const configuredItemHeight = Number(toValue(options.estimatedItemHeight))
 		const fallbackItemHeight = Number.isFinite(configuredItemHeight) && configuredItemHeight > 0
 			? configuredItemHeight
 			: options.useItemEstimate ? 9.6 * rootFontSize : 96
@@ -211,31 +211,36 @@ export function useAutoPageSize(
 		largestItemHeight = Math.max(largestItemHeight, safeHeight)
 
 		const scrollPort = findScrollPort(element)
-		const mobile = window.innerWidth < 768 || hasVisibleMobileNav()
 		const viewportBottom = window.visualViewport?.height || window.innerHeight
+		const header = options.layoutHeader?.value
+		const contentTop = header?.getBoundingClientRect().bottom ?? element.getBoundingClientRect().top
+		const scrollOffset = header ? scrollPort?.scrollTop ?? window.scrollY : 0
 		const scrollPortRect = scrollPort?.getBoundingClientRect()
-		const header = options.layoutHeader?.value ?? (mobile ? options.mobileHeader?.value : undefined)
-		const headerRect = header?.getBoundingClientRect()
-		const contentTop = headerRect?.bottom ?? element.getBoundingClientRect().top
-		// Use the top at rest so scrolling or mounting the batch toolbar cannot resize a mobile page.
-		const scrollOffset = mobile || header ? (scrollPort?.scrollTop ?? window.scrollY) : 0
 		const layoutTop = Math.max(contentTop + scrollOffset, scrollPortRect?.top || 0)
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
 		const configuredReserve = Number(toValue(options.bottomReserve))
-		// The mobile pager has a 4rem top margin and 3.6rem controls that can wrap at small widths.
-		const pagerReserve = mobile ? (elementWidth < rootFontSize * 34 ? 11.6 : 7.6) : 10
 		const bottomReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
 			? configuredReserve
-			: rootFontSize * pagerReserve
-		// The mobile layouts already reserve scrolling space below the fixed navigation.
-		const usableHeight = Math.max(largestItemHeight, layoutHeight - bottomReserve)
+			: rootFontSize * 10
+		const usableHeight = Math.max(
+			largestItemHeight,
+			layoutHeight - bottomReserve - visibleMobileNavHeight(),
+		)
 		const rows = Math.max(
-			mobile ? 3 : 1,
+			1,
 			Math.floor((usableHeight + rowGap) / (largestItemHeight + rowGap)),
 		)
 		const maximum = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
 		const nextSize = Math.min(maximum, Math.max(columns, columns * rows))
+
+		// 容器高度会随“本页实际渲染条数”变化。容量在 N / N-1 之间来回抖动时
+		// 会触发无限重载（收藏页章节 Tab 实测为 3/4 循环）；相差 1 不改变可见
+		// 行数，保持原容量即可。
+		if (!options.useItemEstimate && autoPageSize.value > 0 && Math.abs(nextSize - autoPageSize.value) <= 1) {
+			measurementReady.value = true
+			return
+		}
 
 		if (nextSize !== autoPageSize.value) autoPageSize.value = nextSize
 		measurementReady.value = true
@@ -255,7 +260,7 @@ export function useAutoPageSize(
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver = new ResizeObserver(() => scheduleMeasure(120))
 			resizeObserver.observe(element)
-			const header = options.layoutHeader?.value ?? options.mobileHeader?.value
+			const header = options.layoutHeader?.value
 			if (header) resizeObserver.observe(header)
 			if (observedScrollPort && observedScrollPort !== element) {
 				resizeObserver.observe(observedScrollPort)
@@ -273,11 +278,7 @@ export function useAutoPageSize(
 		scheduleMeasure(120)
 	}
 
-	watch(
-		[container, () => options.layoutHeader?.value ?? options.mobileHeader?.value],
-		() => nextTick(connectObservers),
-		{ flush: 'post' },
-	)
+	watch([container, () => options.layoutHeader?.value], () => nextTick(connectObservers), { flush: 'post' })
 	watch(
 		() => [
 			currentKind(options.kind),

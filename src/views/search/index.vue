@@ -1,6 +1,5 @@
 <template>
-  <div class="search"
-    v-list-swipe="{ page, pageSize: batchPageSize, total: count, disabled: loading || config.viewType === 'list' || !batchKeyword || searchStore.searchText.trim() !== batchKeyword, pageChange: page_change }">
+  <div class="search">
     <div class="top">
       <el-input
         class="search-input"
@@ -44,7 +43,7 @@
       </template>
       <template v-else>
         <div class="manga-list" v-if="searchStore.searchType === 'manga'">
-          <div class="touch-dom">
+          <div ref="mangaTouchSurface" class="touch-dom">
             <div :class="['manga-list-box', {block: config.viewType === 'list'}]">
               <manga v-for="item in list" v-batch-item="batch.item('manga', item)" :key="item.mangaId" :viewType="config.viewType" :mangaInfo="item" @contextmenu.prevent="context_menu(item)" />
             </div>
@@ -125,6 +124,7 @@ const searchStore = useSearchStore();
 
 const loading = ref(false);
 const batchKeyword = ref('');
+const mangaTouchSurface = ref<HTMLDivElement | null>(null);
 const pageSizes = computed(() =>
   (searchStore.searchType === 'manga' ? mangaPageSize : chapterPageSize)[config.screenType]
 );
@@ -164,6 +164,44 @@ onMounted(() => {
   if (searchStore.searchText.trim()) void page_change(page.value, batchPageSize.value);
 });
 onBeforeUnmount(() => { loadSequence++; });
+
+watch(mangaTouchSurface, (surface, _previous, onCleanup) => {
+  if (!surface) return;
+  const listeners = new AbortController();
+  onCleanup(() => listeners.abort());
+
+  let startX: number | undefined;
+  let startY = 0;
+  const resetSwipe = () => {
+    startX = undefined;
+    surface.style.left = '0';
+  };
+
+  surface.addEventListener('touchstart', event => {
+    resetSwipe();
+    if (event.touches.length !== 1 || config.viewType === 'list' || !batchKeyword.value ||
+      searchStore.searchText.trim() !== batchKeyword.value) return;
+    startX = event.touches[0].pageX;
+    startY = event.touches[0].pageY;
+  }, { signal: listeners.signal });
+  surface.addEventListener('touchmove', event => {
+    if (startX === undefined || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const offset = touch.pageX - startX;
+    if (Math.abs(offset) <= Math.abs(touch.pageY - startY)) return;
+    surface.style.left = offset + 'px';
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false, signal: listeners.signal });
+  surface.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+    const offset = startX === undefined || !touch ? 0 : touch.pageX - startX;
+    resetSwipe();
+    if (!touch || Math.abs(offset) < 100 || Math.abs(offset) <= Math.abs(touch.pageY - startY)) return;
+    const nextPage = page.value + (offset < 0 ? 1 : -1);
+    if (nextPage >= 1 && nextPage <= Math.ceil(count.value / batchPageSize.value)) void page_change(nextPage);
+  }, { signal: listeners.signal });
+  surface.addEventListener('touchcancel', resetSwipe, { signal: listeners.signal });
+}, { flush: 'post' });
 
 function clear() {
   loadSequence++;

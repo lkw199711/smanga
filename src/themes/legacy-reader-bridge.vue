@@ -25,7 +25,7 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, defineAsyncComponent, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { config } from '@/store'
 import { themeState } from '@/themes/store'
@@ -38,6 +38,7 @@ import ThemeReaderChapterDrawer from './legacy-reader/chapter-drawer.vue'
 import ThemeReaderDialogs from './legacy-reader/reader-dialogs.vue'
 import ThemeReaderFooter from './legacy-reader/reader-footer.vue'
 import { useNavigationStore } from '@/store/navigation'
+import { readerImageQualityOverride, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality'
 
 const route = useRoute()
 const router = useRouter()
@@ -48,6 +49,8 @@ const navigationStore = useNavigationStore()
 const error = ref('')
 const ready = ref(false)
 const mangaName = ref('')
+onMounted(() => { void refreshReaderCompressionAvailability() })
+onBeforeUnmount(() => { readerImageQualityOverride.value = undefined })
 
 function openControlPanel() {
   config.controlPanel = true

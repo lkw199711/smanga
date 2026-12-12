@@ -76,12 +76,6 @@
       <h2 class="ta-section-title">压缩与存储设置</h2>
       <div class="ta-form">
         <div class="ta-form-row">
-          <span class="ta-form-label">封面压缩大小</span>
-          <input v-model.number="form.compress.poster" class="ta-input" type="number" style="width:12rem" />
-          <span class="ta-form-hint">KB</span>
-          <button class="ta-btn-sm" @click="saveSetting('compress', 'poster', form.compress.poster)">确定</button>
-        </div>
-        <div class="ta-form-row">
           <span class="ta-form-label">文件保存时长</span>
           <input v-model.number="form.compress.saveDuration" class="ta-input" type="number" style="width:12rem" />
           <span class="ta-form-hint">天 (0=不删除)</span>
@@ -92,6 +86,16 @@
           <label class="ta-switch"><input type="checkbox" v-model="form.compress.sync" :true-value="1" :false-value="0" @change="saveSetting('compress', 'sync', form.compress.sync)" /><span class="ta-switch-slider"></span></label>
         </div>
       </div>
+    </div>
+
+    <div class="ta-card ta-card-section">
+      <h2 class="ta-section-title">{{ $t('option.compression.coverTitle') }}</h2>
+      <cover-compression-settings />
+    </div>
+
+    <div class="ta-card ta-card-section">
+      <h2 class="ta-section-title">{{ $t('option.imageCompressionTitle') }}</h2>
+      <reader-compression-settings />
     </div>
 
     <!-- 队列设置 -->
@@ -215,12 +219,14 @@
 import { reactive, onMounted } from 'vue'
 import { showThemeAlert } from '@/themes/components/theme-alert'
 import serveSettingApi from '@/api/serve-setting'
+import ReaderCompressionSettings from '@/components/reader-compression-settings.vue'
+import CoverCompressionSettings from '@/components/cover-compression-settings.vue'
 
 const form = reactive({
   scan: { engine: 'template-v2' as string, interval: '', mediaPosterInterval: '', reloadCover: 0, ignoreHiddenFiles: 0, createMediaPoster: 0 },
   sync: { interval: '' },
   ssl: { pem: '', key: '' },
-  compress: { poster: 300, saveDuration: 30, sync: 1 },
+  compress: { saveDuration: 30, sync: 1 },
   queue: {
     worker: { mode: 'embedded' },
     workers: { background: { concurrency: 1 }, compress: { concurrency: 1 } },

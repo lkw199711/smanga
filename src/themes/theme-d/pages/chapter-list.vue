@@ -1,6 +1,5 @@
 <template>
-  <div class="td-chapter-list"
-    v-list-swipe="{ page, pageSize, total: total, disabled: loading || !infoReady, pageChange: onPageChange }">
+  <div class="td-chapter-list">
     <div class="td-header">
       <div class="td-back" @click="goBack">
         <span>←</span>

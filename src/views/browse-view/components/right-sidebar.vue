@@ -22,6 +22,7 @@
 				<el-menu-item index="dwonload">{{ $t('option.dwonload') }}</el-menu-item>
 				<el-menu-item index="jump">{{ $t('rightSidebar.jumpPageText') }}</el-menu-item>
 				<el-menu-item index="setImageWidth">{{ $t('rightSidebar.setImageWidth') }}</el-menu-item>
+				<li v-if="browse.browseType !== 'pdf'" class="reader-quality-menu-item"><reader-quality-select /></li>
 				<el-menu-item index="requestFullscreen">{{ $t('rightSidebar.requestFullscreen') }}</el-menu-item>
 				<el-menu-item index="exitFullscreen">{{ $t('rightSidebar.exitFullscreen') }}</el-menu-item>
 			</el-menu>
@@ -36,6 +37,7 @@ import { config } from '@/store';
 import i18n from '@/i18n';
 import useBrowseStore from '@/store/browse';
 import androidSeat from '@/layout/components/android-seat.vue';
+import ReaderQualitySelect from '@/components/reader-quality-select.vue';
 
 const browse = useBrowseStore();
 
@@ -149,6 +151,11 @@ function menu_select(key: string) {
 	max-width: 70vw;
 	height: 100%;
 	background-color: #545c64;
+}
+
+.reader-quality-menu-item {
+	color: #fff;
+	padding: 0.7rem 1.2rem;
 }
 </style>
 
