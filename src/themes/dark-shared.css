@@ -7,6 +7,14 @@
  *   2) 统一 Element Plus 暗色变量（含 teleport 到 body 的弹层、骨架屏）；
  *   3) 对三个皮肤的页面类做兜底覆盖。
  * 仅作用于暗色根节点，不影响亮色模式。
+ *
+ * 后续新增内容的约定：
+ *   1) 颜色优先使用 --sd-* / --dm-* 变量，不要写死 #fff / 深色文字；
+ *   2) 封面类元素（t-cover、*-cover）的图片由内联 background-image 承载，
+ *      只能覆盖 background-color，禁止用 background 简写或 !important，
+ *      否则会把封面图一并清空；
+ *   3) 新页面尽量复用各皮肤已有的 ta-* / tb-* / td-* / t-* 类名，
+ *      本文件的通用规则即可自动覆盖。
  * ========================================================================== */
 
 /* ---- 1. 暗色令牌别名 ---- */
@@ -279,8 +287,13 @@
 	color: var(--dm-text-3) !important;
 }
 
-:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-media-cover, .ta-media-placeholder, .ta-grid-cover, .ta-skeleton) {
-	background: var(--dm-elev) !important;
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-media-cover, .ta-grid-cover, .ta-skeleton) {
+	background-color: var(--dm-elev) !important;
+}
+
+/* 封面元素用内联 background-image 承载图片，不能用 background 简写覆盖。 */
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-media-placeholder {
+	background: linear-gradient(135deg, var(--dm-elev), var(--dm-hover)) !important;
 }
 
 :is(.sa-dark, .tb-dark, .sd-dark) .ta-media-placeholder {
@@ -442,7 +455,11 @@
 	color: var(--dm-text-2) !important;
 }
 
-:is(.sd-dark) :is(.td-manga-cover, .td-reader-mode, .td-reader-progress) {
+:is(.sd-dark) .td-manga-cover {
+	background-color: var(--dm-elev) !important;
+}
+
+:is(.sd-dark) :is(.td-reader-mode, .td-reader-progress) {
 	background: var(--dm-elev) !important;
 }
 
@@ -738,8 +755,12 @@ html.smanga-dark-ui .theme-alert-cancel {
 }
 
 /* ---- 17. 皮肤 B 媒体封面 / 皮肤 D 移动端顶栏 ---- */
-:is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-media-cover, .tb-media-placeholder, .ta-media-cover, .td-manga-cover) {
-	background: var(--dm-elev) !important;
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-media-cover, .ta-media-cover, .td-manga-cover) {
+	background-color: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .tb-media-placeholder {
+	background: linear-gradient(135deg, var(--dm-elev), var(--dm-hover)) !important;
 }
 
 :is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-media-meta, .tb-media-path) {
@@ -749,5 +770,43 @@ html.smanga-dark-ui .theme-alert-cancel {
 :is(.sd-dark) .sd-mobile-header {
 	background: var(--dm-card) !important;
 	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+/* ---- 18. P2P Tracker 状态提示 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-tracker-notice {
+	background: rgba(37, 99, 235, 0.14) !important;
+	border-color: rgba(96, 165, 250, 0.35) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-tracker-notice-warning {
+	background: rgba(245, 158, 11, 0.14) !important;
+	border-color: rgba(245, 158, 11, 0.35) !important;
+	color: #fcd34d !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-tracker-notice-error {
+	background: rgba(239, 68, 68, 0.14) !important;
+	border-color: rgba(239, 68, 68, 0.35) !important;
+	color: #fca5a5 !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-tracker-notice :is(h3, p) {
+	color: inherit !important;
+}
+
+/* ---- 19. 帮助文档 / 网盘根目录代码块 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) .storage-root-guide pre {
+	background: var(--dm-elev) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .storage-root-guide :is(p, li, dt, dd, figcaption) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .storage-root-guide code {
+	background: var(--dm-elev) !important;
 	color: var(--dm-text) !important;
 }
