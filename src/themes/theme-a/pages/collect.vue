@@ -6,8 +6,8 @@
       v-model="tab"
       variant="A"
       :tabs="[
-        { label: '漫画', value: 'manga', count },
-        { label: '章节', value: 'chapter', count }
+        { label: '漫画', value: 'manga', count: loading ? undefined : count },
+        { label: '章节', value: 'chapter', count: loading ? undefined : count }
       ]"
     />
 
