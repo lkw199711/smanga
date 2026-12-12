@@ -6,11 +6,13 @@
  *
  * 依赖：
  *  - preferences store 存储当前配色（'light' | 'dark' | 'grey' | ...）
+ *  - 登录状态下同步写回服务端用户配置，保证刷新/换设备后仍使用上次选择
  */
 import { computed, ref, watch } from 'vue'
 import { userConfig } from '@/store'
 import { set_theme } from '@/style/theme'
 import { preferencesStore } from '@/store/preferences'
+import { Cookies } from '@/utils'
 
 /** 所有组件共享 preferences store 中的同一份响应式配色状态。 */
 const activeColorTheme = computed(() => preferencesStore.colorTheme)
@@ -21,10 +23,27 @@ watch(activeColorTheme, (theme) => {
 	if (theme !== 'dark') lastNonDarkTheme.value = theme
 })
 
+/**
+ * 主题变更写回服务端。
+ * 合并连续切换，未登录（登录页）时不发请求；失败只记录日志，本地已生效。
+ */
+let persistTimer: ReturnType<typeof setTimeout> | null = null
+function persistTheme() {
+	if (!Cookies.getToken()) return
+	if (persistTimer) clearTimeout(persistTimer)
+	persistTimer = setTimeout(() => {
+		persistTimer = null
+		import('@/api/account')
+			.then(({ default: userApi }) => userApi.update_user_config({ userConfig }))
+			.catch((error) => console.warn('[theme] 保存主题设置失败', error))
+	}, 300)
+}
+
 /** 内部：设置并持久化主题 */
 function commitTheme(value: string) {
 	set_theme(value)
 	userConfig.theme = value
+	persistTheme()
 }
 
 /** 应用任意配色（下拉里的 light/dark/blue/...） */
