@@ -6,7 +6,7 @@
         :key="tag.tagId"
         :name="tag.tagName"
         :color="tag.tagColor"
-        :count="tag.mangaCount"
+        :count="tag.count"
         :active="isSelected(tag.tagId)"
         :clickable="true"
         @click="toggle(tag.tagId)"
@@ -27,7 +27,7 @@ export interface TagItem {
   tagId: number
   tagName: string
   tagColor: string
-  mangaCount?: number
+  count?: number
 }
 
 const props = defineProps<{

@@ -23,3 +23,5 @@ type tagItemType = {
 };
 
 export {tagParams, tagItemType};
+
+export type TagMatchMode = 'union' | 'intersection';

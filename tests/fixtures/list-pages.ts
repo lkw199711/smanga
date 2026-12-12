@@ -55,7 +55,7 @@ const router = createRouter({
         },
       },
       children: [
-        { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' } },
+        { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' }, meta: { mobileHeaderActions: true } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },

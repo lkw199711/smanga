@@ -2,12 +2,13 @@
 	<div :class="['style-d', 'style-d-mobile', { 'sd-dark': isDark }]" :style="themeVars">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sd-mobile-header">
+		<header class="sd-mobile-header" :class="{ 'sd-mobile-header--with-actions': route.meta.mobileHeaderActions }">
 			<button class="sd-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
 			<div class="sd-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div class="sd-header-user">
+			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div v-else class="sd-header-user">
 				<div class="sd-header-user-trigger" @click="toggleMobileUserDropdown">
 					<div class="sd-avatar sd-avatar-sm">
 						<img v-if="mobileAvatarBlobUrl" :src="mobileAvatarBlobUrl" class="sd-avatar-img" />
@@ -34,56 +35,66 @@
 					<button class="sd-close-sidebar" @click="showSidebar = false">×</button>
 				</div>
 
-				<!-- 主题色切换 -->
-				<div class="sd-theme-switcher">
-					<div class="sd-theme-label">主题色</div>
-					<div class="sd-theme-options">
+				<mobile-drawer-content
+					:user-name="userInfo.userName"
+					:avatar-url="mobileAvatarBlobUrl"
+					:dark-mode="isDark"
+					@settings="goMobileSettings"
+					@toggle-dark="toggleDarkMode"
+					@logout="mobileLogout"
+				>
+					<div class="sd-theme-switcher">
+						<div class="sd-theme-label">主题色</div>
+						<div class="sd-theme-options">
+							<button
+								v-for="t in themeList"
+								:key="t.key"
+								type="button"
+								:class="['sd-theme-swatch', { active: currentTheme === t.key }]"
+								:style="{ background: t.primary }"
+								:title="t.name"
+								:aria-label="t.name"
+								:aria-pressed="currentTheme === t.key"
+								@click="setThemeColor(t.key)"
+							></button>
+						</div>
+					</div>
+
+					<div class="sd-sec-title sd-nav-title">
+						<span>{{ manageMode ? '管理菜单' : '导航' }}</span>
 						<button
-							v-for="t in themeList"
-							:key="t.key"
-							:class="['sd-theme-swatch', { active: currentTheme === t.key }]"
-							:style="{ background: t.primary }"
-							:title="t.name"
-							@click="setThemeColor(t.key)"
-						></button>
+							v-if="isAdmin"
+							:class="['sd-manage-toggle', { active: manageMode }]"
+							@click="manageMode = !manageMode"
+							:title="manageMode ? '退出管理模式' : '管理模式'"
+						>
+							⚙️
+						</button>
 					</div>
-				</div>
 
-				<div class="sd-sec-title sd-nav-title">
-					<span>{{ manageMode ? '管理菜单' : '导航' }}</span>
-					<button
-						v-if="isAdmin"
-						:class="['sd-manage-toggle', { active: manageMode }]"
-						@click="manageMode = !manageMode"
-						:title="manageMode ? '退出管理模式' : '管理模式'"
-					>
-						⚙️
-					</button>
-				</div>
+					<nav class="sd-nav">
+						<div
+							v-for="item in currentMenu"
+							:key="item.path"
+							:class="['sd-nav-item', { active: isActive(item) }]"
+							@click="go(item.path)"
+						>
+							<span class="sd-nav-icon">{{ item.icon }}</span>
+							<span>{{ item.label }}</span>
+						</div>
+						<OnlineDocsLink v-if="!manageMode" class="sd-nav-item" icon-class="sd-nav-icon" @click="showSidebar = false" />
+					</nav>
 
-				<nav class="sd-nav">
-					<div
-						v-for="item in currentMenu"
-						:key="item.path"
-						:class="['sd-nav-item', { active: isActive(item) }]"
-						@click="go(item.path)"
-					>
-						<span class="sd-nav-icon">{{ item.icon }}</span>
-						<span>{{ item.label }}</span>
-					</div>
-					<OnlineDocsLink v-if="!manageMode" class="sd-nav-item" icon-class="sd-nav-icon" @click="showSidebar = false" />
-				</nav>
-
-				<div class="sd-sec-title">媒体库</div>
-				<nav class="sd-nav">
-					<div v-for="m in mediaListData" :key="m.mediaId" class="sd-nav-item" @click="goMedia(m.mediaId)">
-						<span class="sd-nav-icon">📁</span>
-						<span class="sd-nav-label">{{ m.mediaName || m.mediaId }}</span>
-						<span class="sd-nav-count">{{ m.mangaCount || 0 }}</span>
-					</div>
-					<div v-if="mediaListData.length === 0" class="sd-nav-empty">暂无媒体库</div>
-				</nav>
-
+					<div class="sd-sec-title">媒体库</div>
+					<nav class="sd-nav">
+						<div v-for="m in mediaListData" :key="m.mediaId" class="sd-nav-item" @click="goMedia(m.mediaId)">
+							<span class="sd-nav-icon">📁</span>
+							<span class="sd-nav-label">{{ m.mediaName || m.mediaId }}</span>
+							<span class="sd-nav-count">{{ m.mangaCount || 0 }}</span>
+						</div>
+						<div v-if="mediaListData.length === 0" class="sd-nav-empty">暂无媒体库</div>
+					</nav>
+				</mobile-drawer-content>
 			</aside>
 		</div>
 
@@ -113,8 +124,10 @@ import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
 import mediaStatsApi from '@/api/media-stats'
 import imageApi from '@/api/image'
+import MobileDrawerContent from '@/themes/components/mobile-drawer-content.vue'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
 import androidSeat from '@/layout/components/android-seat.vue'
+import { provideMobileHeaderActions } from '@/themes/composables/use-mobile-header-actions'
 import { navMenu, adminNavMenu, bottomNavMenu, getPageTitle } from '@/themes/constants/menu'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import './dark-overrides.css'
@@ -122,6 +135,7 @@ import './dark-overrides.css'
 const showSidebar = ref(false)
 const router = useRouter()
 const route = useRoute()
+const mobileHeaderActions = provideMobileHeaderActions()
 const listState = useThemeListStateStore()
 const session = useSessionStore()
 
@@ -142,12 +156,17 @@ const currentTheme = computed<ThemeColorKey>({
 	get: () => preferencesStore.themeDColor,
 	set: (value) => preferencesStore.setThemeDColor(value),
 })
+const isDark = computed(() => currentTheme.value === 'dark')
+let lastNonDark = currentTheme.value === 'dark' ? 'blue' : currentTheme.value
 
 function setThemeColor(key: ThemeColorKey) {
+	if (key !== 'dark') lastNonDark = key
 	currentTheme.value = key
 }
 
-const isDark = computed(() => currentTheme.value === 'dark')
+function toggleDarkMode() {
+	setThemeColor(isDark.value ? lastNonDark : 'dark')
+}
 
 /**
  * 与 index.vue 一致:theme-d 的 dark 是自定义皮肤 key,不会触发 src/style/theme.ts changeStyle,
@@ -324,6 +343,11 @@ function onSidebarClick(e: MouseEvent) {
 	border-bottom: 1px solid var(--sd-border, #dbeafe);
 }
 
+.sd-mobile-header--with-actions {
+	gap: 0.4rem;
+	padding-inline: 0.8rem;
+}
+
 .sd-menu-toggle {
 	width: 4rem;
 	height: 4rem;
@@ -425,31 +449,36 @@ function onSidebarClick(e: MouseEvent) {
 .sd-mobile-sidebar-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 100;
+	z-index: 110;
 	background: rgba(0, 0, 0, 0.5);
 }
 
 .sd-mobile-sidebar {
+	--mobile-drawer-text: var(--sd-text);
+	--mobile-drawer-muted: var(--sd-text-muted);
+	--mobile-drawer-surface: var(--sd-card);
+	--mobile-drawer-border: var(--sd-border);
+	--mobile-drawer-hover: var(--sd-hover);
+	--mobile-drawer-accent: var(--sd-primary);
+	--mobile-drawer-avatar: var(--sd-primary);
 	position: absolute;
 	top: 0;
 	left: 0;
 	width: 28rem;
 	max-width: 80vw;
 	height: 100%;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
 	background: var(--sd-card, #fff);
-	padding: 1.2rem;
-	overflow-y: auto;
-	overscroll-behavior: contain;
+	padding: 1.2rem 1.2rem 0;
+	overflow: hidden;
 	animation: slideIn 0.3s ease;
 }
 
-/* 修复 Chromium/WebKit 中 overflow 容器 padding-bottom 失效问题：
-   在最后一个子元素后追加占位空间，确保底部内容可完整滚出，不被底部导航栏遮挡 */
-.sd-mobile-sidebar::after {
-	content: '';
-	display: block;
-	height: calc(8rem + env(safe-area-inset-bottom));
-	flex-shrink: 0;
+.sd-dark .sd-mobile-sidebar {
+	--mobile-drawer-danger: #fca5a5;
+	--mobile-drawer-avatar-text: #0f172a;
 }
 
 /* 侧栏占位与侧栏宽度对齐 */
@@ -468,6 +497,7 @@ function onSidebarClick(e: MouseEvent) {
 
 .sd-sidebar-header {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: space-between;
 	padding: 0.4rem 0.4rem 1.2rem;

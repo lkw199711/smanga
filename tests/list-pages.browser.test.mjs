@@ -24,6 +24,7 @@ const tagManga = Array.from({ length: 130 }, (_, index) => {
   if (number >= 96) tags.push('205')
   return { mangaId: 1000 + number, mediaId: 1, mangaName: 'Result ' + number, tags }
 })
+const tagReadCounts = { 1: 123, 2: 210, 205: 750 }
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWioAAAAASUVORK5CYII=', 'base64')
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 
@@ -76,13 +77,15 @@ function fixtureServer(outDir, requests, tagFixture) {
           tagId: index + 1,
           tagName: 'Tag ' + (index + 1),
           mangaCount: tagManga.filter(manga => manga.tags.includes(String(index + 1))).length,
+          ...(params.includeReadCount === 'true' && { readCount: tagReadCounts[index + 1] ?? 0 }),
         })).filter(tag => !tagFixture.deleted.has(tag.tagId))
         count = list.length
       } else if (endpoint === 'tags-manga') {
         const tags = (params.tagIds || '').split(',')
-        const matching = tagManga.filter(manga => tags.some(tag =>
-          !tagFixture.deleted.has(Number(tag)) && manga.tags.includes(tag),
-        ))
+        const matching = tagManga.filter(manga => {
+          const matches = tag => !tagFixture.deleted.has(Number(tag)) && manga.tags.includes(tag)
+          return params.match === 'intersection' ? tags.every(matches) : tags.some(matches)
+        })
         if (params.order === 'idDesc') matching.reverse()
         const available = matching.slice(0, tagFixture.limit)
         count = available.length
@@ -232,7 +235,14 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
     await t.test('shows 205 labels, real paging, and resets the page when the filter changes', async () => {
       await showTags('A')
       await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Tags did not render')
+      assert.equal(await evaluate('document.querySelector(".sa-mobile-header .tm-tag-list-count")?.textContent.trim()'), '205个标签')
+      assert.equal(await evaluate('document.querySelector(".sa-mobile-header h1")?.textContent.trim()'), '标签')
+      assert.equal(await evaluate('Boolean(document.querySelector(".tm-tag-list-page .tm-tag-list-head"))'), false)
+      const matchSwitch = '.sa-mobile-header .tm-tag-list-match .el-switch__core'
+      const matchLabel = () => evaluate(`document.querySelector('${matchSwitch} .el-switch__inner')?.textContent.trim()`)
+      assert.equal(await matchLabel(), '并集')
       assert.equal(calls('tag').at(-1).nopage, 'true')
+      assert.equal(calls('tag').at(-1).includeReadCount, 'true')
       assert.equal(calls('tags-manga').length, 0)
       await click('.tm-tag-chip')
       await evaluateUntil('document.querySelector(".media-pager__status")', 'Pager did not render')
@@ -240,6 +250,7 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       assert.equal(calls('tags-manga').length, 1)
       const first = calls('tags-manga')[0]
       assert.equal(first.page, '1')
+      assert.equal(first.match, 'union')
       assert.notEqual(first.pageSize, '24')
       assert.match(await evaluate('document.querySelector(".tm-tag-list-result-head").textContent'), /65/)
       await click('.media-pager__button[aria-label="下一页"]')
@@ -249,6 +260,41 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       await evaluateUntil('document.querySelector(".tm-tag-list-grid .t-manga-card__name")?.textContent === "Result 1"', 'Filter did not reset the page')
       assert.equal(calls('tags-manga').at(-1).page, '1')
       assert.equal(calls('tags-manga').at(-1).tagIds, '1,205')
+
+      await click(matchSwitch)
+      await evaluateUntil('document.querySelector(".tm-tag-list-results .tm-tag-list-empty")', 'Disjoint tags did not return an empty intersection')
+      assert.equal(await matchLabel(), '交集')
+      assert.equal(tagCalls().at(-1).match, 'intersection')
+      assert.equal(tagCalls().at(-1).tagIds, '1,205')
+      await click('.tm-tag-chip:nth-child(205)')
+      await click('.tm-tag-chip:nth-child(2)')
+      await firstTagManga(modernManga, 'Result 10')
+      assert.match(await evaluate('document.querySelector(".tm-tag-list-result-head").textContent'), /\(56\)/)
+
+      const pageSize = await nextTagPageSize()
+      const secondPageFirst = 10 + pageSize
+      await firstTagManga(modernManga, 'Result ' + secondPageFirst)
+      await openTagResult(modernManga, secondPageFirst)
+      await backToTags()
+      await firstTagManga(modernManga, 'Result ' + secondPageFirst)
+      assert.equal(tagCalls().at(-1).match, 'intersection')
+
+      await click(matchSwitch)
+      await firstTagManga(modernManga, 'Result 1')
+      assert.match(await evaluate('document.querySelector(".tm-tag-list-result-head").textContent'), /\(95\)/)
+      assert.equal(tagCalls().at(-1).match, 'union')
+      assert.equal(tagCalls().at(-1).page, '1')
+      assert.equal(tagCalls().at(-1).tagIds, '1,2')
+
+      const tagSortSwitch = '.tm-tag-list-sort .el-switch__core'
+      const firstTagText = () => evaluate('document.querySelector(".tm-tag-chip").textContent.trim()')
+      assert.match(await firstTagText(), /Tag 1\s+65$/)
+      await click(tagSortSwitch)
+      assert.match(await firstTagText(), /Tag 205\s+750$/)
+      assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active").length'), 2)
+      await firstTagManga(modernManga, 'Result 1')
+      await click(tagSortSwitch)
+      assert.match(await firstTagText(), /Tag 1\s+65$/)
       await click('.tm-tag-filter-bar__clear')
     })
 

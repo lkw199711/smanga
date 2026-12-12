@@ -1,21 +1,48 @@
 <template>
   <div class="tm-tag-list-page">
-    <div class="tm-tag-list-head">
-      <h1>标签</h1>
-      <span class="tm-tag-list-count" v-if="tags.length">共 {{ tags.length }} 个标签</span>
-      <button
-        v-if="isAdmin"
-        class="tm-tag-list-create-button"
-        type="button"
-        @click="openCreate"
-      >
-        + 新增标签
-      </button>
-    </div>
+    <Teleport :to="mobileHeaderActions" :disabled="!mobileHeaderActions">
+      <div class="tm-tag-list-head" :class="{ 'tm-tag-list-head--mobile': mobileHeaderActions }">
+        <h1 v-if="!mobileHeaderActions">标签</h1>
+        <span v-if="tags.length" class="tm-tag-list-count" :title="`共 ${tags.length} 个标签`">
+          {{ mobileHeaderActions ? `${tags.length}个标签` : `共 ${tags.length} 个标签` }}
+        </span>
+        <el-switch
+          v-if="tags.length"
+          class="tm-tag-list-match"
+          :model-value="matchMode === 'intersection'"
+          :width="mobileHeaderActions ? 50 : 52"
+          inline-prompt
+          inactive-text="并集"
+          active-text="交集"
+          aria-label="匹配全部所选标签"
+          @change="toggleMatchMode"
+        />
+        <el-switch
+          v-if="tags.length"
+          v-model="listState.sortTagsByHeat"
+          class="tm-tag-list-sort"
+          :width="mobileHeaderActions ? 50 : 52"
+          inline-prompt
+          inactive-text="数量"
+          active-text="热度"
+          aria-label="按标签热度排序"
+        />
+        <button
+          v-if="isAdmin"
+          class="tm-tag-list-create-button"
+          type="button"
+          title="新增标签"
+          aria-label="新增标签"
+          @click="openCreate"
+        >
+          {{ mobileHeaderActions ? '+' : '+ 新增标签' }}
+        </button>
+      </div>
+    </Teleport>
 
     <div ref="headerRef" class="tm-tag-list-header">
-      <div class="tm-tag-list-filter" v-if="tags.length">
-        <TagFilterBar :tags="tags" :model-value="selectedTagIds" @update:model-value="changeTags" />
+      <div v-if="tags.length" class="tm-tag-list-filter" :class="{ 'tm-tag-list-filter--compact': mobileHeaderActions }">
+        <TagFilterBar :tags="displayedTags" :model-value="selectedTagIds" @update:model-value="changeTags" />
       </div>
       <div class="tm-tag-list-result-head" v-if="selectedTagIds.length">
         <span>筛选结果 ({{ total }})</span>
@@ -29,7 +56,7 @@
         :batch="batch"
         kind="manga"
         :rows="mangaList"
-        :scope="selectedTagIds.join(',')"
+        :scope="`${matchMode}:${tagIds}`"
         :disabled="loading"
         :refresh="refreshBatch"
       />
@@ -46,7 +73,7 @@
 
       <ListSkeleton v-if="selectedTagIds.length && loading" />
       <div class="tm-tag-list-empty" v-if="selectedTagIds.length && !loading && mangaList.length === 0">
-        该标签下暂无漫画
+        暂无符合筛选条件的漫画
       </div>
       <MediaPager
         v-if="selectedTagIds.length && !loading && total > 0"
@@ -120,12 +147,13 @@
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import { ref, onBeforeUnmount, onMounted, computed, nextTick } from 'vue'
+import { ref, onBeforeUnmount, onMounted, computed, inject, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import tagApi from '@/api/tag'
+import tagApi, { type TagListItem } from '@/api/tag'
 import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
 import { useListPage } from '@/themes/composables/use-list-page'
+import { mobileHeaderActionsKey } from '@/themes/composables/use-mobile-header-actions'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import TagFilterBar from '@/themes/components/tag-filter-bar.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
@@ -139,11 +167,25 @@ import type { TagItem } from '@/themes/components/tag-filter-bar.vue'
 
 const router = useRouter()
 const listState = useThemeListStateStore()
+const mobileHeaderActions = inject(mobileHeaderActionsKey, null)
 
-const tags = ref<TagItem[]>([])
+const tags = ref<TagListItem[]>([])
+const displayedTags = computed<TagItem[]>(() => {
+  const byHeat = listState.sortTagsByHeat
+  const sorted = byHeat
+    ? [...tags.value].sort((a, b) => (b.readCount ?? 0) - (a.readCount ?? 0) || a.tagId - b.tagId)
+    : tags.value
+  return sorted.map(({ tagId, tagName, tagColor, mangaCount, readCount }) => ({
+    tagId,
+    tagName,
+    tagColor: tagColor || '#6366f1',
+    count: byHeat ? readCount : mangaCount,
+  }))
+})
 const tagsReady = ref(false)
 const selectedTagIds = computed(() => listState.tagFilter.tagIds)
 const orderBy = computed(() => listState.tagFilter.orderBy)
+const matchMode = computed(() => listState.tagFilter.match)
 const tagIds = computed(() => selectedTagIds.value.join(','))
 const gridRef = ref<HTMLElement | null>(null)
 const headerRef = ref<HTMLElement | null>(null)
@@ -166,7 +208,7 @@ const { list: mangaList, count: total, page, pageSize, pageSizes, loading, pageC
     // Validate restored IDs before querying, even when the page size is fixed.
     await initialTags
     if (!active || !tagIds.value) return { list: [], count: 0 }
-    return tagApi.get_manga_by_tags(tagIds.value, page, pageSize, orderBy.value)
+    return tagApi.get_manga_by_tags(tagIds.value, page, pageSize, orderBy.value, matchMode.value)
   },
 })
 
@@ -181,6 +223,13 @@ function changeOrder(order: string) {
   listState.setTagFilter(selectedTagIds.value, order)
   void reset()
 }
+
+function toggleMatchMode() {
+  const nextMode = matchMode.value === 'union' ? 'intersection' : 'union'
+  listState.setTagFilter(selectedTagIds.value, orderBy.value, nextMode)
+  if (selectedTagIds.value.length) void reset()
+}
+
 const visibleManga = computed(() => selectedTagIds.value.length ? mangaList.value : [])
 const createDialogVisible = ref(false)
 const creating = ref(false)
@@ -198,14 +247,9 @@ const cardVariant = computed(() => {
 
 async function loadTags() {
   try {
-    const list = await tagApi.get_nopage()
+    const list = await tagApi.get_nopage(true)
     if (!active || !Array.isArray(list)) return false
-    tags.value = list.map((t) => ({
-      tagId: t.tagId,
-      tagName: t.tagName,
-      tagColor: t.tagColor || '#6366f1',
-      mangaCount: t.mangaCount,
-    }))
+    tags.value = list
     const available = new Set(tags.value.map(tag => tag.tagId))
     const validIds = selectedTagIds.value.filter(id => available.has(id))
     if (validIds.length === selectedTagIds.value.length) return false
@@ -289,6 +333,15 @@ function refreshBatch() {
   color: var(--sd-text-secondary, #9ca3af);
 }
 
+.tm-tag-list-match,
+.tm-tag-list-sort {
+  align-self: center;
+  flex-shrink: 0;
+  --el-switch-on-color: var(--sd-primary, #2563eb);
+  --el-switch-off-color: #6b7280;
+  --el-color-primary: var(--sd-primary, #2563eb);
+}
+
 .tm-tag-list-create-button {
   margin-left: auto;
   padding: 0.8rem 1.5rem;
@@ -306,8 +359,49 @@ function refreshBatch() {
   filter: brightness(0.92);
 }
 
+.tm-tag-list-head--mobile {
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tm-tag-list-head--mobile .tm-tag-list-count {
+  color: var(--sd-text-secondary, var(--sa-text-3, var(--sb-text-3, #64748b)));
+  font-size: 1.2rem;
+}
+
+.tm-tag-list-head--mobile .tm-tag-list-create-button {
+  flex-shrink: 0;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin-left: 0;
+  padding: 0;
+  border: 1px solid var(--sd-border, var(--sa-border, var(--sb-border, #e5e7eb)));
+  background: transparent;
+  color: inherit;
+  font-size: 2.2rem;
+  line-height: 1;
+}
+
 .tm-tag-list-filter {
   margin-bottom: 2.4rem;
+}
+
+.tm-tag-list-filter--compact :deep(.tm-tag-filter-bar__chips) {
+  gap: 0.6rem;
+}
+
+.tm-tag-list-filter--compact :deep(.tm-tag-chip) {
+  box-sizing: border-box;
+  min-height: 3rem;
+  padding: 0.35rem 0.8rem;
+  gap: 0.4rem;
+  font-size: 1.2rem;
+}
+
+.tm-tag-list-filter--compact :deep(.tm-tag-chip__count) {
+  font-size: 1.1rem;
 }
 
 .tm-tag-list-result-head {

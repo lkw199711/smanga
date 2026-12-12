@@ -2,12 +2,13 @@
 	<div class="style-a style-a-mobile" :class="{ 'sa-dark': isDarkMode }">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sa-mobile-header">
+		<header class="sa-mobile-header" :class="{ 'sa-mobile-header--with-actions': route.meta.mobileHeaderActions }">
 			<button class="sa-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
 			<div class="sa-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div class="sa-header-actions">
+			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div v-else class="sa-header-actions">
 				<button
 					class="sa-header-icon-btn"
 					:title="isDarkMode ? '切换到亮色' : '切换到暗色'"
@@ -49,7 +50,14 @@
 					<button class="sa-close-sidebar" @click="showSidebar = false">×</button>
 				</div>
 
-				<div class="sa-sidebar-scroll">
+				<mobile-drawer-content
+					:user-name="userInfo.userName"
+					:avatar-url="mobileAvatarBlobUrl"
+					:dark-mode="isDarkMode"
+					@settings="goMobileSettings"
+					@toggle-dark="toggleDarkMode"
+					@logout="mobileLogout"
+				>
 					<template v-if="manageMode">
 						<div class="sa-sec-title">
 							<span>管理菜单</span>
@@ -112,7 +120,7 @@
 							<div v-if="sidebarMediaList.length === 0" class="sa-nav-empty">暂无媒体库</div>
 						</nav>
 					</template>
-				</div>
+				</mobile-drawer-content>
 			</aside>
 		</div>
 
@@ -137,6 +145,7 @@
 import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import MobileDrawerContent from '@/themes/components/mobile-drawer-content.vue'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
 import androidSeat from '@/layout/components/android-seat.vue'
 import { userInfo } from '@/store'
@@ -144,6 +153,7 @@ import imageApi from '@/api/image'
 import mediaStatsApi from '@/api/media-stats'
 import { useSessionStore } from '@/store/session'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
+import { provideMobileHeaderActions } from '@/themes/composables/use-mobile-header-actions'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import {
 	navMenu as menu,
@@ -162,6 +172,7 @@ const mobileAvatarBlobUrl = ref('')
 const sidebarMediaList = ref<any[]>([])
 const router = useRouter()
 const route = useRoute()
+const mobileHeaderActions = provideMobileHeaderActions()
 const listState = useThemeListStateStore()
 const manageMode = ref(false)
 
@@ -260,6 +271,11 @@ onBeforeUnmount(() => {
 	border-bottom: 1px solid #eaeaea;
 }
 
+.sa-mobile-header--with-actions {
+	gap: 0.4rem;
+	padding-inline: 0.8rem;
+}
+
 .sa-mobile-title {
 	flex: 1;
 	min-width: 0;
@@ -338,7 +354,7 @@ onBeforeUnmount(() => {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	color: #171717;
+	color: inherit;
 }
 
 /* Header 用户下拉 */
@@ -384,11 +400,20 @@ onBeforeUnmount(() => {
 .sa-mobile-sidebar-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 100;
+	z-index: 110;
 	background: rgba(0, 0, 0, 0.5);
 }
 
 .sa-mobile-sidebar {
+	--mobile-drawer-padding: 0.4rem;
+	--mobile-drawer-text: var(--sa-text, #171717);
+	--mobile-drawer-muted: var(--sa-text-3, #64748b);
+	--mobile-drawer-surface: var(--sa-card, #fff);
+	--mobile-drawer-border: var(--sa-border, #e5e7eb);
+	--mobile-drawer-hover: var(--sa-bg-hover, #f3f4f6);
+	--mobile-drawer-accent: var(--sa-primary, #2563eb);
+	--mobile-drawer-danger: var(--sa-danger, #b91c1c);
+	--mobile-drawer-avatar: linear-gradient(135deg, #6366f1, #8b5cf6);
 	position: absolute;
 	top: 0;
 	left: 0;
@@ -400,17 +425,6 @@ onBeforeUnmount(() => {
 	flex-direction: column;
 	overflow: hidden;
 	animation: slideIn 0.3s ease;
-}
-
-/* 导航滚动区 */
-.sa-sidebar-scroll {
-	flex: 1;
-	min-height: 0;
-	overflow-y: auto;
-	overscroll-behavior: contain;
-	padding: 0 0.4rem;
-	/* 底部预留空间，避免被底部导航栏遮挡，可向上滚动显示全部媒体库 */
-	padding-bottom: calc(9rem + env(safe-area-inset-bottom));
 }
 
 @keyframes slideIn {

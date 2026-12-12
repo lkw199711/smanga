@@ -2,12 +2,13 @@
 	<div class="style-b style-b-mobile" :class="{ 'tb-dark': isDarkMode }">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sb-mobile-header">
+		<header class="sb-mobile-header" :class="{ 'sb-mobile-header--with-actions': route.meta.mobileHeaderActions }">
 			<button class="sb-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
 			<div class="sb-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div class="sb-header-actions">
+			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div v-else class="sb-header-actions">
 				<button
 					class="sb-header-icon-btn"
 					:title="isDarkMode ? '切换到亮色模式' : '切换到暗色模式'"
@@ -43,34 +44,43 @@
 					<button class="sb-close-sidebar" @click="showSidebar = false">×</button>
 				</div>
 
-				<div class="sb-sec-title sb-nav-title">
-					<span>{{ manageMode ? '管理菜单' : '导航' }}</span>
-					<button
-						v-if="isAdmin"
-						:class="['sb-manage-toggle', { active: manageMode }]"
-						@click="manageMode = !manageMode"
-						:title="manageMode ? '退出管理模式' : '管理模式'"
-					>
-						⚙️
-					</button>
-				</div>
-
-				<nav class="sb-nav">
-					<div v-for="item in currentMenu" :key="item.path" class="sb-nav-item" @click="navigateTo(item.path)">
-						<span class="sb-nav-icon">{{ item.icon }}</span>
-						<span>{{ item.label }}</span>
+				<mobile-drawer-content
+					:user-name="userInfo.userName"
+					:avatar-url="mobileAvatarBlobUrl"
+					:dark-mode="isDarkMode"
+					@settings="goMobileSettings"
+					@toggle-dark="toggleDarkMode"
+					@logout="mobileLogout"
+				>
+					<div class="sb-sec-title sb-nav-title">
+						<span>{{ manageMode ? '管理菜单' : '导航' }}</span>
+						<button
+							v-if="isAdmin"
+							:class="['sb-manage-toggle', { active: manageMode }]"
+							@click="manageMode = !manageMode"
+							:title="manageMode ? '退出管理模式' : '管理模式'"
+						>
+							⚙️
+						</button>
 					</div>
-					<OnlineDocsLink v-if="!manageMode" class="sb-nav-item" icon-class="sb-nav-icon" @click="showSidebar = false" />
-				</nav>
 
-				<div class="sb-sec">
-					<div class="sb-sec-title">媒体库</div>
-					<div v-for="m in mediaListData" :key="m.mediaId" class="sb-sec-item" @click="navigateToMedia(m.mediaId)">
-						<span>📁 {{ m.mediaName || m.mediaId }}</span>
-						<span class="sb-sec-count">{{ m.mangaCount || 0 }}</span>
+					<nav class="sb-nav">
+						<div v-for="item in currentMenu" :key="item.path" class="sb-nav-item" @click="navigateTo(item.path)">
+							<span class="sb-nav-icon">{{ item.icon }}</span>
+							<span>{{ item.label }}</span>
+						</div>
+						<OnlineDocsLink v-if="!manageMode" class="sb-nav-item" icon-class="sb-nav-icon" @click="showSidebar = false" />
+					</nav>
+
+					<div class="sb-sec">
+						<div class="sb-sec-title">媒体库</div>
+						<div v-for="m in mediaListData" :key="m.mediaId" class="sb-sec-item" @click="navigateToMedia(m.mediaId)">
+							<span>📁 {{ m.mediaName || m.mediaId }}</span>
+							<span class="sb-sec-count">{{ m.mangaCount || 0 }}</span>
+						</div>
+						<div v-if="mediaListData.length === 0" class="sb-nav-empty">暂无媒体库</div>
 					</div>
-					<div v-if="mediaListData.length === 0" class="sb-nav-empty">暂无媒体库</div>
-				</div>
+				</mobile-drawer-content>
 			</aside>
 		</div>
 
@@ -95,6 +105,7 @@
 import OnlineDocsLink from '@/layout/components/online-docs-link.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import MobileDrawerContent from '@/themes/components/mobile-drawer-content.vue'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
 import androidSeat from '@/layout/components/android-seat.vue'
 import mediaStatsApi from '@/api/media-stats'
@@ -102,6 +113,7 @@ import { userInfo } from '@/store'
 import imageApi from '@/api/image'
 import { useSessionStore } from '@/store/session'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
+import { provideMobileHeaderActions } from '@/themes/composables/use-mobile-header-actions'
 import { navMenu, adminNavMenu, bottomNavMenu, getPageTitle } from '@/themes/constants/menu'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import './dark-overrides.css'
@@ -111,6 +123,7 @@ const { isDarkMode, toggleDarkMode } = useColorTheme()
 const showSidebar = ref(false)
 const router = useRouter()
 const route = useRoute()
+const mobileHeaderActions = provideMobileHeaderActions()
 const listState = useThemeListStateStore()
 
 const manageMode = ref(false)
@@ -213,6 +226,11 @@ function onSidebarClick(e: MouseEvent) {
 	background: rgba(255, 255, 255, 0.9);
 	backdrop-filter: blur(1.2rem);
 	border-bottom: 1px solid rgba(255, 111, 163, 0.2);
+}
+
+.sb-mobile-header--with-actions {
+	gap: 0.4rem;
+	padding-inline: 0.8rem;
 }
 
 .sb-menu-toggle {
@@ -360,31 +378,35 @@ function onSidebarClick(e: MouseEvent) {
 .sb-mobile-sidebar-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 100;
+	z-index: 110;
 	background: rgba(0, 0, 0, 0.5);
 }
 
 .sb-mobile-sidebar {
+	--mobile-drawer-text: var(--sb-text, #171717);
+	--mobile-drawer-muted: var(--sb-text-3, #64748b);
+	--mobile-drawer-surface: var(--sb-bg-elev, #fff);
+	--mobile-drawer-border: var(--sb-border, #fce7f3);
+	--mobile-drawer-hover: var(--sb-bg-hover, #fdf2f8);
+	--mobile-drawer-accent: var(--sb-accent, #be185d);
+	--mobile-drawer-avatar: linear-gradient(135deg, #db2777, #c2410c);
 	position: absolute;
 	top: 0;
 	left: 0;
 	width: 28rem;
 	max-width: 80vw;
 	height: 100%;
-	background: rgba(255, 255, 255, 0.96);
-	padding: 1.2rem;
-	overflow-y: auto;
-	overscroll-behavior: contain;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	background: var(--sb-bg-elev, rgba(255, 255, 255, 0.96));
+	padding: 1.2rem 1.2rem 0;
+	overflow: hidden;
 	animation: slideIn 0.3s ease;
 }
 
-/* 修复 Chromium/WebKit 中 overflow 容器 padding-bottom 失效问题：
-   在最后一个子元素后追加占位空间，确保底部内容可完整滚出，不被底部导航栏遮挡 */
-.sb-mobile-sidebar::after {
-	content: '';
-	display: block;
-	height: calc(8rem + env(safe-area-inset-bottom));
-	flex-shrink: 0;
+.tb-dark .sb-mobile-sidebar {
+	--mobile-drawer-danger: #fca5a5;
 }
 
 /* 侧栏占位与侧栏宽度对齐 */
@@ -403,6 +425,7 @@ function onSidebarClick(e: MouseEvent) {
 
 .sb-sidebar-header {
 	display: flex;
+	flex-shrink: 0;
 	align-items: center;
 	justify-content: space-between;
 	padding: 0.4rem 0.4rem 1.2rem;

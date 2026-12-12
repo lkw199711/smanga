@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import type { TagMatchMode } from '@/type/tag'
 
 export interface ThemeListPosition {
 	page: number
@@ -50,13 +51,14 @@ export const themeListKeys = {
 export const useThemeListStateStore = defineStore('theme-list-state', {
 	state: () => ({
 		positions: {} as Record<string, ThemeListPosition>,
-		tagFilter: { tagIds: [] as number[], orderBy: '' },
+		tagFilter: { tagIds: [] as number[], orderBy: '', match: 'union' as TagMatchMode },
+		sortTagsByHeat: false,
 		search: emptySearch(),
 	}),
 
 	actions: {
-		setTagFilter(tagIds: number[], orderBy: string) {
-			this.tagFilter = { tagIds: [...tagIds], orderBy }
+		setTagFilter(tagIds: number[], orderBy: string, match: TagMatchMode = this.tagFilter.match) {
+			this.tagFilter = { tagIds: [...tagIds], orderBy, match }
 		},
 		saveSearch(search: ThemeSearchState) {
 			this.search = search
@@ -100,7 +102,8 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 
 		clear() {
 			this.positions = {}
-			this.setTagFilter([], '')
+			this.setTagFilter([], '', 'union')
+			this.sortTagsByHeat = false
 			this.resetSearch()
 		},
 	},

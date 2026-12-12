@@ -1,4 +1,5 @@
 import type { ApiTag, ResType } from '@/type/api';
+import type { TagMatchMode } from '@/type/tag';
 import { ajax } from './index';
 
 type tagParams = {
@@ -19,6 +20,7 @@ type tagItemType = {
 
 type TagListItem = Pick<ApiTag, 'tagId' | 'tagName' | 'tagColor' | 'description'> & {
 	mangaCount?: number;
+	readCount?: number;
 };
 
 export { tagParams, tagItemType, TagListItem };
@@ -46,8 +48,8 @@ const tagApi = {
 	 * @description: 无分页模式下获取标签
 	 * @return {*}
 	 */
-	get_nopage: async function () {
-		const res = ajax.get('tag', { params: { nopage: true } });
+	get_nopage: async function (includeReadCount?: boolean) {
+		const res = ajax.get('tag', { params: { nopage: true, includeReadCount } });
 
 		const resData: ResType<unknown, TagListItem> = (await res).data;
 
@@ -130,15 +132,17 @@ const tagApi = {
 	 * @param {number} page
 	 * @param {number} pageSize
 	 * @param {string} order
+	 * @param {TagMatchMode} match
 	 * @return {*}
 	 */
 	get_manga_by_tags: async function (
 		tagIds: string,
 		page: number,
 		pageSize: number,
-		order = ''
+		order = '',
+		match?: TagMatchMode
 	) {
-		const res = await ajax.get('tags-manga', { params: { tagIds, page, pageSize, order } });
+		const res = await ajax.get('tags-manga', { params: { tagIds, page, pageSize, order, match } });
 		return res.data;
 	},
 
