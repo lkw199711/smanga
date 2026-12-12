@@ -1,18 +1,11 @@
+import '@/themes/dark-shared.css'
 import { computed, createApp, h, ref, nextTick, type Component } from 'vue'
 import { createRouter, createMemoryHistory, RouterView } from 'vue-router'
 import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
-import useBrowseStore from '@/store/browse'
-import useCollectStore from '@/views/collect/collect-store'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
-import TagList from '@/themes/pages/tag-list.vue'
-import CollectA from '@/themes/theme-a/pages/collect.vue'
-import CollectB from '@/themes/theme-b/pages/collect.vue'
-import CollectD from '@/themes/theme-d/pages/collect.vue'
-import LegacyCollect from '@/views/collect/index.vue'
-import LegacyTagList from '@/views/tag-list/index.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
 import CoverSettings from '@/components/cover-compression-settings.vue'
@@ -36,8 +29,7 @@ const Library = {
   ]),
 }
 const pages: Record<string, Component> = {
-  tags: TagList, a: CollectA, b: CollectB, d: CollectD, library: Library,
-  legacy: LegacyCollect, legacyTags: LegacyTagList,
+  library: Library,
   coverSettings: CoverSettings,
   readerAdmin: ReaderSettings,
   reader: { render: () => h('div', [h(ReaderQuality), h(ReaderImage, { file: 'chapter-page.png', lazy: false })]) },
@@ -90,24 +82,13 @@ Object.assign(window, {
     const scroll = document.querySelector('#scroll')
     if (scroll) scroll.scrollTop = 0
   },
-  configureLegacy() {
-    const browse = useBrowseStore()
-    browse.mangaListPage = 20
-    browse.mangaListPageSizeCache = 10
-  },
-  setLegacyRestore(page: number) {
-    useCollectStore().positions.manga = { page, pageSize: 10 }
-  },
-  reverseChapterOrder() {
-    userConfig.chapterOrder = 'nameDesc'
-  },
   showServerReaderProfile(defaultProfile: string, enabled: number, customWidth: number, customQuality: number) {
     applyReaderCompressionConfig({ defaultProfile, enabled, customWidth, customQuality })
   },
-  async showManagement(theme: ShellTheme, section: string, mobile: boolean, dark = true) {
+  async showManagement(theme: ShellTheme, section: string, mobile: boolean, dark = true, keepThemeDColor = false) {
     preferencesStore.setShellTheme(theme)
     preferencesStore.setColorTheme(dark ? 'dark' : 'light')
-    preferencesStore.setThemeDColor(dark ? 'dark' : 'blue')
+    if (!keepThemeDColor) preferencesStore.setThemeDColor(dark ? 'dark' : 'blue')
     config.isMobile = mobile
     await router.push(section ? '/t/manage/' + section : '/t/manage')
     current.value = 'management'

@@ -11,6 +11,8 @@ DB_DATABASE=${DB_DATABASE:-smanga}
 DB_FILE=${DB_FILE:-./data/smanga.db}
 WEB_PORT=${WEB_PORT:-9797}
 QUEUE_WORKER_MODE=${QUEUE_WORKER_MODE:-external}
+PUID=${PUID:-1000}
+PGID=${PGID:-1000}
 
 # 根据数据库类型设置端口默认值（仅当用户未指定时）
 case "$DB_TYPE" in
@@ -202,20 +204,29 @@ echo -e "Change owner to user smanga...\nIt may take a while"
 
 groupmod -o -g "${PGID}" smanga
 usermod -o -u "${PUID}" smanga
-chown smanga:smanga -R /app/adonis/node_modules/prisma
-chown smanga:smanga -R /app/adonis/node_modules/.prisma
-chown smanga:smanga /data
-chown smanga:smanga -R \
+chown -R "${PUID}:${PGID}" /app
+mkdir -p \
     /data/config \
     /data/logs \
-    /data/db
-chown smanga:smanga \
+    /data/db \
     /data/poster \
     /data/compress \
     /data/cache \
-    /data/bookmark
+    /data/bookmark \
+    /data/image-cache
+chown "${PUID}:${PGID}" /data
+chown -R "${PUID}:${PGID}" \
+    /data/config \
+    /data/logs \
+    /data/db
+chown "${PUID}:${PGID}" \
+    /data/poster \
+    /data/compress \
+    /data/cache \
+    /data/bookmark \
+    /data/image-cache
 
 cd /app/adonis || exit
 
-s6-setuidgid smanga npx prisma generate --schema="$SCHEMA_PATH"
-s6-setuidgid smanga npx prisma migrate deploy --schema="$SCHEMA_PATH"
+HOME=/app s6-setuidgid smanga npx prisma generate --schema="$SCHEMA_PATH"
+HOME=/app s6-setuidgid smanga npx prisma migrate deploy --schema="$SCHEMA_PATH"

@@ -42,8 +42,6 @@ export interface UseListPageOptions<T> {
 	cacheKey?: MaybeRefOrGetter<string>
 	/** Rendered grid/list whose real item and layout sizes drive automatic capacity. */
 	container?: Ref<HTMLElement | null>
-	layoutHeader?: Ref<HTMLElement | null>
-	useItemEstimate?: boolean
 	/** Space kept below the list for its pager. */
 	bottomReserve?: MaybeRefOrGetter<number>
 	/** Row-height model used while the real list is still behind the skeleton. */
@@ -60,14 +58,16 @@ export function useListPage<T = any>(options: UseListPageOptions<T>) {
 	const { loader, kind = 'chapter', immediate = true, resetDeps = [] } = options
 	const route = useRoute()
 
-	const kindRef = computed(() => unref(kind))
+	const kindRef = ref<PageSizeKind>(unref(kind as any))
+	const isKindRef = kind && typeof kind === 'object' && 'value' in (kind as any)
+	if (isKindRef) {
+		watch(kind as Ref<PageSizeKind>, value => (kindRef.value = value))
+	}
 
 	const inferredCacheKey = computed(() => themeListKeys.route(route.name || route.path))
 	const autoSizing = options.container
 		? useAutoPageSize(options.container, {
 			kind: kindRef,
-			layoutHeader: options.layoutHeader,
-			useItemEstimate: options.useItemEstimate,
 			bottomReserve: options.bottomReserve,
 			estimatedItemHeight: options.estimatedItemHeight,
 		})
@@ -88,19 +88,20 @@ export function useListPage<T = any>(options: UseListPageOptions<T>) {
 	let loadSequence = 0
 	let mounted = false
 	let pendingLoad = false
-	let requestedPageSize = 0
+	let hasRequested = false
 
 	async function load() {
-		const sequence = ++loadSequence
-		list.value = []
-		loading.value = true
 		if (autoSizing && !autoSizing.measurementReady.value) {
 			pendingLoad = true
+			loading.value = true
 			return
 		}
 
 		pendingLoad = false
-		requestedPageSize = pageSize.value
+		hasRequested = true
+		const sequence = ++loadSequence
+		loading.value = true
+		list.value = []
 		try {
 			const result = await loader({ page: page.value, pageSize: pageSize.value })
 			if (sequence !== loadSequence) return
@@ -121,8 +122,7 @@ export function useListPage<T = any>(options: UseListPageOptions<T>) {
 		await load()
 	}
 
-	async function reset(remeasure = false) {
-		if (remeasure) autoSizing?.recalculate()
+	async function reset() {
 		resetPagination()
 		await load()
 	}
@@ -139,11 +139,13 @@ export function useListPage<T = any>(options: UseListPageOptions<T>) {
 	if (autoSizing) {
 		watch(
 			[pageSize, autoSizing.measurementReady],
-			([value, ready]) => {
+			([value, ready], [oldValue]) => {
 				if (!mounted || !ready) return
-				if (pendingLoad || ((immediate || requestedPageSize > 0) && value !== requestedPageSize)) {
+				if (pendingLoad || (immediate && !hasRequested)) {
 					void load()
+					return
 				}
+				if (hasRequested && value > 0 && value !== oldValue) void load()
 			},
 			{ flush: 'post' },
 		)

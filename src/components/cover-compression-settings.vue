@@ -78,7 +78,7 @@ import { refreshReaderCompressionAvailability } from '@/utils/reader-image-quali
 const { t } = useI18n()
 const loaded = ref(false)
 const saving = ref(false)
-const enabled = ref(true)
+const enabled = ref(false)
 const profile = ref<CoverProfile>('balanced')
 const width = ref(480)
 const height = ref(720)

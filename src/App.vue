@@ -25,6 +25,7 @@ import useBrowseStore from './store/browse';
 import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
 import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
+import { normalizeUserConfigPayload } from '@/utils/user-config';
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
 import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
@@ -36,6 +37,7 @@ const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
 useDarkUi();
+
 
 const elLocale = computed(() => {
 	const index = userConfig.language;
@@ -153,21 +155,14 @@ function set_screen_type() {
 
 async function get_setting() {
 	const res = await userApi.get_user_config();
-	let configValue = {} as any;
-
-	if (typeof res === 'string') {
-		configValue = JSON.parse(res);
-	} else if (typeof res === 'object') {
-		configValue = res;
-	} else {
-		return false;
-	}
+	const configValue = normalizeUserConfigPayload(res);
+	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
-		readImageQuality: readerImagePreference(configValue.userConfig?.readImageQuality ?? configValue.readImageQuality),
-		readImageCustomWidth: readerCustomWidth(configValue.userConfig?.readImageCustomWidth ?? configValue.readImageCustomWidth),
-		readImageCustomQuality: readerCustomQuality(configValue.userConfig?.readImageCustomQuality ?? configValue.readImageCustomQuality),
+		readImageQuality: readerImagePreference(configValue.userConfig.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig.readImageCustomQuality),
 	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 

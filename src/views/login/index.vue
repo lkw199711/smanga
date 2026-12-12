@@ -90,6 +90,7 @@ import { useI18n } from 'vue-i18n';
 import loginApi from '@/api/login';
 import userApi from '@/api/account';
 import useBrowseStore from '@/store/browse';
+import { normalizeUserConfigPayload } from '@/utils/user-config';
 import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
@@ -155,21 +156,14 @@ async function do_login() {
 async function load_user_config() {
 	void refreshReaderCompressionAvailability(true);
 	const res = await userApi.get_user_config();
-	let configValue = {} as any;
-
-	if (typeof res === 'string') {
-		configValue = JSON.parse(res);
-	} else if (typeof res === 'object') {
-		configValue = res;
-	} else {
-		return false;
-	}
+	const configValue = normalizeUserConfigPayload(res);
+	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
-		readImageQuality: readerImagePreference(configValue.userConfig?.readImageQuality ?? configValue.readImageQuality),
-		readImageCustomWidth: readerCustomWidth(configValue.userConfig?.readImageCustomWidth ?? configValue.readImageCustomWidth),
-		readImageCustomQuality: readerCustomQuality(configValue.userConfig?.readImageCustomQuality ?? configValue.readImageCustomQuality),
+		readImageQuality: readerImagePreference(configValue.userConfig.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig.readImageCustomQuality),
 	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 

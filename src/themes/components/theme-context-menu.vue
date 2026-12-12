@@ -50,6 +50,7 @@ import {
   themeContextMenu,
 } from '@/themes/context-menu'
 import { themeState } from '@/themes/store'
+import { preferencesStore } from '@/store/preferences'
 import MangaModify from '@/themes/components/manga-modify-dialog.vue'
 import ChapterModify from '@/themes/components/chapter-modify-dialog.vue'
 import MediaEdit from '@/themes/components/media-edit-dialog.vue'
@@ -79,10 +80,26 @@ const unreadCountBeforeRead = new WeakMap<object, number>()
 const item = computed(() => themeContextMenu.item || {})
 const title = computed(() => item.value.mangaName || item.value.chapterName || item.value.mediaName || '操作菜单')
 const positionStyle = ref<Record<string, string>>({ left: '0px', top: '0px' })
+// 右键菜单 teleport 到 body，拿不到皮肤根节点的 --tcm-* 继承，
+// 这里按当前皮肤和暗色状态显式给出对应配色。
+const isDarkSkin = computed(() => {
+  if (themeState.current === 'D') return preferencesStore.themeDColor === 'dark'
+  return preferencesStore.colorTheme === 'dark'
+})
 const skinStyle = computed<Record<string, string>>(() => {
-  if (themeState.current === 'B') return { '--tcm-bg': 'rgba(255, 255, 255, .96)', '--tcm-text': '#1f2937', '--tcm-border': 'rgba(0, 0, 0, .1)', '--tcm-hover': '#f8e7f0' }
-  if (themeState.current === 'D') return { '--tcm-bg': '#161a20', '--tcm-text': '#e6e8eb', '--tcm-border': '#2a313c', '--tcm-hover': '#252b35' }
-  return { '--tcm-bg': '#fff', '--tcm-text': '#171717', '--tcm-border': '#e5e7eb', '--tcm-hover': '#f3f4f6' }
+  if (themeState.current === 'B') {
+    return isDarkSkin.value
+      ? { '--tcm-bg': 'rgba(30, 41, 59, .96)', '--tcm-text': '#e5e7eb', '--tcm-border': 'rgba(255, 255, 255, .1)', '--tcm-hover': '#374151' }
+      : { '--tcm-bg': 'rgba(255, 255, 255, .96)', '--tcm-text': '#1f2937', '--tcm-border': 'rgba(0, 0, 0, .1)', '--tcm-hover': '#f8e7f0' }
+  }
+  if (themeState.current === 'D') {
+    return isDarkSkin.value
+      ? { '--tcm-bg': '#161a20', '--tcm-text': '#e6e8eb', '--tcm-border': '#2a313c', '--tcm-hover': '#252b35' }
+      : { '--tcm-bg': '#fff', '--tcm-text': '#0f172a', '--tcm-border': '#e5e7eb', '--tcm-hover': '#f1f5f9' }
+  }
+  return isDarkSkin.value
+    ? { '--tcm-bg': '#1f2937', '--tcm-text': '#e5e7eb', '--tcm-border': '#374151', '--tcm-hover': '#374151' }
+    : { '--tcm-bg': '#fff', '--tcm-text': '#171717', '--tcm-border': '#e5e7eb', '--tcm-hover': '#f3f4f6' }
 })
 
 const actions = computed<Action[]>(() => {

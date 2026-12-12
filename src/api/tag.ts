@@ -43,7 +43,10 @@ const tagApi = {
 	 * @return {*}
 	 */
 	get_nopage: async function () {
-		const res = ajax.get('tag', { params: { nopage: true } });
+		const res = ajax({
+			url: 'tag',
+			data: { nopage: true },
+		});
 
 		const resData: ResType = (await res).data;
 

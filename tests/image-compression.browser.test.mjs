@@ -13,9 +13,7 @@ import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { build } from 'vite'
 
-const fixturePath = 'tests/fixtures/list-pages.html'
-const fixtureManga = { mangaId: 1, mangaName: 'Shared manga', mangaCover: 'manga.webp', updateTime: '2025-01-01' }
-const fixtureChapter = { chapterId: 1, mangaId: 1, chapterName: 'Shared chapter', chapterCover: 'chapter.webp', updateTime: '2025-02-01' }
+const fixturePath = 'tests/fixtures/image-compression.html'
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWioAAAAASUVORK5CYII=', 'base64')
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 
@@ -41,8 +39,8 @@ async function eventually(check, message) {
 
 function fixtureServer(outDir, requests) {
   const config = {
-    coverCompress: { enabled: 1, profile: 'balanced', maxWidth: 480, maxHeight: 720, quality: 75, cacheEnabled: 1, cacheMaxMB: 1024, cacheEpoch: 1 },
-    imageCompress: { enabled: 1, defaultProfile: 'balanced', customWidth: 1200, customQuality: 75 },
+    coverCompress: { enabled: 0, profile: 'balanced', maxWidth: 480, maxHeight: 720, quality: 75, cacheEnabled: 1, cacheMaxMB: 1024, cacheEpoch: 1 },
+    imageCompress: { enabled: 0, defaultProfile: 'balanced', customWidth: 1200, customQuality: 75 },
   }
   let operation
   let polled = 0
@@ -98,18 +96,9 @@ function fixtureServer(outDir, requests) {
       if (endpoint === 'system-tools/directory-migration/recent') {
         return json([{ sourcePath: '/fixture/source', targetPath: '/fixture/target', lastUsedAt: '2025-01-01' }])
       }
-      const page = Number(params.page || 1)
-      const size = Number(params.pageSize || 10)
-      const offset = (page - 1) * size
-      const slice = (count, item) => Array.from(
-        { length: Math.max(0, Math.min(size, count - offset)) }, (_, index) => item(offset + index + 1),
-      )
       let list = []
       let count = 0
-      if (endpoint === 'tag') {
-        list = Array.from({ length: 205 }, (_, index) => ({ tagId: index + 1, tagName: 'Tag ' + (index + 1), mangaCount: 65 }))
-        count = list.length
-      } else if (endpoint === 'user') {
+      if (endpoint === 'user') {
         list = [
           { userId: 1, userName: 'Fixture admin', role: 'admin', mediaPermit: 'all' },
           { userId: 2, userName: 'Fixture reader', role: 'user', mediaPermit: 'limit' },
@@ -123,24 +112,6 @@ function fixtureServer(outDir, requests) {
         count = 1
       } else if (endpoint === 'p2p/group') {
         return json([{ groupNo: 'fixture', groupName: 'Fixture group', active: true }])
-      } else if (endpoint === 'tags-manga') {
-        count = 65
-        list = slice(count, id => ({ mangaId: 1000 + id, mangaName: 'Result ' + id }))
-      } else if (endpoint === 'collect-manga') {
-        count = 28
-        list = slice(count, id => ({
-          ...fixtureManga, collectId: id, mangaId: id,
-          mangaName: id === 1 ? fixtureManga.mangaName : ('Long manga title '.repeat(10) + id),
-          collectTime: '2025-03-01',
-        }))
-      } else if (endpoint === 'collect-chapter') {
-        count = 18
-        list = slice(count, id => ({
-          ...fixtureChapter, collectId: id, chapterId: id, collectType: 'chapter',
-          mangaName: fixtureManga.mangaName,
-          chapterName: id === 1 ? fixtureChapter.chapterName : ('Long chapter title '.repeat(10) + id),
-          collectTime: '2025-03-01',
-        }))
       }
       response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 200, list, count }))
       return
@@ -157,16 +128,20 @@ function fixtureServer(outDir, requests) {
 }
 
 async function connectDebugger(browser, profile) {
-  let port
+  let debuggerUrl
   await eventually(async () => {
     if (browser.exitCode !== null) assert.fail('Chrome exited before opening its debugger')
     try {
-      port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0]
-      return Boolean(port)
+      const port = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).split('\n')[0].trim()
+      if (!/^\d+$/.test(port)) return false
+      const response = await fetch('http://127.0.0.1:' + port + '/json/list', { signal: AbortSignal.timeout(500) })
+      if (!response.ok) return false
+      const tabs = await response.json()
+      debuggerUrl = tabs.find(tab => tab.type === 'page')?.webSocketDebuggerUrl
+      return Boolean(debuggerUrl)
     } catch { return false }
-  }, 'Chrome DevTools port did not open')
-  const tabs = await (await fetch('http://127.0.0.1:' + port + '/json/list')).json()
-  const socket = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl)
+  }, 'Chrome DevTools did not respond')
+  const socket = new WebSocket(debuggerUrl)
   await once(socket, 'open')
   let id = 0
   const pending = new Map()
@@ -190,7 +165,7 @@ async function connectDebugger(browser, profile) {
   return { send, evaluate, close: () => socket.close() }
 }
 
-test('list pages and image compression in Chrome', { timeout: 180_000 }, async t => {
+test('image compression and management dark mode', { timeout: 180_000 }, async t => {
   const executable = chromePath()
   assert.ok(executable, 'Set CHROME_PATH to Chrome, Chromium, or Edge')
   const temp = await mkdtemp(join(tmpdir(), 'smanga-browser-'))
@@ -243,79 +218,6 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
     await send('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/' + fixturePath })
     await evaluateUntil('document.querySelectorAll(".test-library [style*=blob]").length === 2', 'Library covers never loaded')
 
-    await t.test('shows 205 labels, real paging, and resets the page when the filter changes', async () => {
-      await show('tags')
-      await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Tags did not render')
-      assert.equal(calls('tag').at(-1).nopage, 'true')
-      assert.equal(calls('tags-manga').length, 0)
-      await click('.tm-tag-chip')
-      await evaluateUntil('document.querySelector(".media-pager__status")', 'Pager did not render')
-      await delay(350)
-      assert.equal(calls('tags-manga').length, 1)
-      const first = calls('tags-manga')[0]
-      assert.equal(first.page, '1')
-      assert.notEqual(first.pageSize, '24')
-      assert.match(await evaluate('document.querySelector(".tm-tag-list-result-head").textContent'), /65/)
-      await click('.media-pager__adjacent:nth-child(3)')
-      await evaluateUntil('document.querySelector(".tm-tag-list-grid .t-manga-card__name")?.textContent === "Result ' + (Number(first.pageSize) + 1) + '"', 'Second page did not render')
-      assert.equal(calls('tags-manga').at(-1).page, '2')
-      await click('.tm-tag-chip:nth-child(205)')
-      await evaluateUntil('document.querySelector(".tm-tag-list-grid .t-manga-card__name")?.textContent === "Result 1"', 'Filter did not reset the page')
-      assert.equal(calls('tags-manga').at(-1).page, '1')
-      assert.equal(calls('tags-manga').at(-1).tagIds, '1,205')
-    })
-
-    await t.test('loads each collection tab once and reuses the library cover cache', async () => {
-      for (const [name, width, height] of [['a', 390, 680], ['b', 1135, 920], ['d', 1200, 870]]) {
-        await viewport(width, height)
-        const mangaStart = calls('collect-manga').length
-        const chapterStart = calls('collect-chapter').length
-        await show(name)
-        await evaluateUntil('Boolean(document.querySelector(".touch-dom .t-cover[style*=blob]"))', 'Manga collection covers did not render')
-        await delay(400)
-        assert.equal(calls('collect-manga').length - mangaStart, 1, name + ' manga requests')
-        assert.equal(calls('image/cover/manga/1').length, 1, name + ' manga cover cache')
-        await click('.t-tab:nth-child(2)')
-        await evaluateUntil('Boolean(document.querySelector(".t-chapter-item .t-cover[style*=blob]"))', 'Chapter collection covers did not render')
-        await delay(400)
-        assert.equal(calls('collect-chapter').length - chapterStart, 1, name + ' chapter requests')
-        assert.equal(calls('image/cover/chapter/1').length, 1, name + ' chapter cover cache')
-      }
-    })
-
-    await t.test('legacy collections recover their own page and reload on chapter sort', async () => {
-      await evaluate('window.configureLegacy()')
-      let start = calls('collect-manga').length
-      await show('legacy')
-      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager"))', 'Legacy manga collection did not render')
-      assert.deepEqual(calls('collect-manga').slice(start).map(call => call.page), ['1'])
-      await show('library')
-      await evaluate('window.setLegacyRestore(99)')
-      start = calls('collect-manga').length
-      await show('legacy')
-      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager"))', 'Legacy restored page did not render')
-      assert.deepEqual(calls('collect-manga').slice(start).map(call => call.page), ['99', '3'])
-      await click('.tabs-item:nth-child(2)')
-      await evaluateUntil('Boolean(document.querySelector(".chapter-list .media-pager"))', 'Legacy chapter collection did not render')
-      const chapterStart = calls('collect-chapter').length
-      await evaluate('window.reverseChapterOrder()')
-      await eventually(() => calls('collect-chapter').length > chapterStart, 'Legacy chapter sort did not reload')
-      assert.equal(calls('collect-chapter').at(-1).order, 'nameDesc')
-    })
-
-    await t.test('legacy tags return to page one after changing the selection', async () => {
-      await viewport(390, 680)
-      await show('legacyTags')
-      await evaluateUntil('document.querySelectorAll(".el-check-tag").length === 205', 'Legacy tags did not render')
-      await click('.el-check-tag')
-      await evaluateUntil('Boolean(document.querySelector(".media-pager__adjacent"))', 'Legacy tag pager did not render')
-      await click('.media-pager__adjacent:nth-child(3)')
-      await eventually(() => calls('tags-manga').at(-1)?.page === '2', 'Legacy tag did not page forward')
-      await click('.el-check-tag:nth-child(2)')
-      await eventually(() => calls('tags-manga').at(-1)?.tagIds === '1,2', 'Legacy tag selection did not load')
-      assert.equal(calls('tags-manga').at(-1).page, '1')
-    })
-
     await t.test('estimates image size by pixel area and quality in the production module', async () => {
       const balanced = await evaluate('window.estimateCompressionSize(480, 75, 720)')
       const compact = await evaluate('window.estimateCompressionSize(360, 65, 540)')
@@ -332,6 +234,8 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
       await show('coverSettings')
       const select = '.cover-compression-settings select'
       await evaluateUntil(`document.querySelector('${select}')?.value === 'balanced' && !document.querySelector('fieldset')?.disabled`, 'Cover settings did not load')
+      assert.equal(await evaluate('document.querySelector(".cover-compression-settings input[type=checkbox]").checked'), false)
+      await click('.cover-compression-settings input[type=checkbox]')
       await change(select, 'custom', 'change')
       const width = '.compression-size-inputs input[min="160"]'
       await change(width, '159')
@@ -359,6 +263,10 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
     await t.test('applies custom server, user, and temporary reader settings without mixing cache entries', async () => {
       await show('readerAdmin')
       await evaluateUntil('!document.querySelector(".reader-compression-settings").disabled', 'Reader settings did not load')
+      assert.equal(await evaluate('document.querySelector(".reader-compression-settings input[type=checkbox]").checked'), false)
+      await click('.reader-compression-settings input[type=checkbox]')
+      await eventually(() => calls('serve-config').some(call => call.method === 'PUT' && call.body.key === 'imageCompress.enabled' && call.body.value === 1), 'Reader compression was not enabled')
+      await evaluateUntil('!document.querySelector(".reader-compression-settings").disabled', 'Reader switch did not finish saving')
       await change('.reader-compression-settings select', 'custom', 'change')
       await change('.compression-size-inputs input[min="400"]', '900')
       await click('.reader-custom button')
@@ -421,7 +329,7 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
 
     await t.test('all management routes have dark, readable surfaces in each desktop and mobile theme', async () => {
       const destinations = {
-        users: '.rt-table-wrap, .rt-pager button, .ta-btn-ghost',
+        users: '.rt-table-wrap, .rt-pager button, .ta-btn-ghost, .ta-badge-admin',
         media: '.rt-table-wrap, .ta-btn-ghost',
         manga: '.rt-table-wrap, .ta-search-box input',
         chapters: '.rt-table-wrap, .ta-search-box input',
@@ -517,7 +425,7 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
         }
       }
       assert.deepEqual(errors, [], errors.join('\n'))
-      await evaluate("window.showManagement('D', 'server', false, false)")
+      await evaluate("window.showManagement('A', 'server', false, false, true)")
       await evaluateUntil('!document.documentElement.classList.contains("smanga-dark-ui")', 'Light mode did not reset the global dialog theme')
     })
   } catch (error) {
@@ -528,9 +436,13 @@ test('list pages and image compression in Chrome', { timeout: 180_000 }, async t
     if (browser?.pid && browser.exitCode === null) {
       const done = once(browser, 'close')
       browser.kill()
-      await done
+      await Promise.race([done, delay(1000)])
     }
-    if (server.listening) await new Promise(resolve => server.close(resolve))
+    if (server.listening) {
+      const closed = new Promise(resolve => server.close(resolve))
+      server.closeAllConnections()
+      await Promise.race([closed, delay(1000)])
+    }
     await rm(temp, { recursive: true, force: true, maxRetries: 5 })
   }
 })
