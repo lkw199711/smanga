@@ -64,6 +64,7 @@ const router = createRouter({
       children: [
         { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' }, meta: { mobileHeaderActions: true } },
         { path: 'media/:mediaId', name: 't-manga-list', component: ThemeBridge, props: { page: 'manga-list' }, meta: { mobileHeaderActions: 'full' } },
+        { path: 'history', name: 't-history', component: ThemeBridge, props: { page: 'history' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },
@@ -110,6 +111,13 @@ Object.assign(window, {
       useBrowseStore().mangaListPage = 1
     }
     await router.push(theme === 'Legacy' ? `/manga-list?mediaId=${mediaId}` : `/t/media/${mediaId}`)
+    current.value = 'route'
+  },
+  async showHistoryRoute(theme: ShellTheme, mobile: boolean) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    useSessionStore().role = 'user'
+    await router.push('/t/history')
     current.value = 'route'
   },
   backFromDetail() {

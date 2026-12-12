@@ -76,7 +76,7 @@ export function useBatchMarquee(options: {
         options.batch.locked.value || options.disabled()) return
     const target = event.target as Element | null
     if (!target || !document.querySelector(selector()) || options.toolbar()?.contains(target) ||
-        target.closest('.batch-toolbar, .batch-toolbar-fixed, .manga-list-header, .manga-list-panel')) return
+        target.closest('.batch-toolbar, .batch-toolbar-fixed, .list-page-header, .list-page-panel')) return
     if (target.closest('a, button, input, select, textarea, [contenteditable], [role="button"], [role="link"], [role="switch"], [role="textbox"]')) return
 
     pointerId = event.pointerId

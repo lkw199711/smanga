@@ -1,6 +1,11 @@
 import { historyCreateParamsType } from '@/type/history';
 import { ajax } from './index';
 
+export interface HistoryFilters {
+	keyword?: string;
+	readSince?: number;
+}
+
 /**
  * @description: 历史记录接口
  * @return {*}
@@ -37,10 +42,11 @@ const historyApi = {
 	 */
 	async get_history(
 		page: number | undefined = undefined,
-		pageSize: number | undefined = undefined
+		pageSize: number | undefined = undefined,
+		filters?: HistoryFilters
 	) {
 		const http = await ajax.get('history', {
-			params: { page, pageSize },
+			params: { page, pageSize, ...filters },
 		});
 		const response = http.data;
 		return response

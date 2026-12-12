@@ -53,7 +53,11 @@ const sharedManagePages = {
   'manage-wiki': () => import('./theme-a/pages/manage/wiki.vue'),
 }
 
-const sharedPages = { ...sharedSettingsPages, ...sharedManagePages }
+const sharedPages = {
+  ...sharedSettingsPages,
+  ...sharedManagePages,
+  history: () => import('./pages/history.vue'),
+}
 
 // ---------- 各主题特有页面 ----------
 const themePages: Record<Exclude<ThemeKey, 'Legacy'>, Record<string, () => Promise<Component>>> = {
@@ -63,7 +67,6 @@ const themePages: Record<Exclude<ThemeKey, 'Legacy'>, Record<string, () => Promi
     'manga-list': () => import('./theme-a/pages/manga-list.vue'),
     media: () => import('./theme-a/pages/media.vue'),
     'chapter-list': () => import('./theme-a/pages/chapter-list.vue'),
-    history: () => import('./theme-a/pages/history.vue'),
     bookmark: () => import('./theme-a/pages/bookmark.vue'),
     collect: () => import('./theme-a/pages/collect.vue'),
     search: () => import('./theme-a/pages/search.vue'),
@@ -76,7 +79,6 @@ const themePages: Record<Exclude<ThemeKey, 'Legacy'>, Record<string, () => Promi
     'manga-list': () => import('./theme-b/pages/manga-list.vue'),
     media: () => import('./theme-b/pages/media.vue'),
     'chapter-list': () => import('./theme-b/pages/chapter-list.vue'),
-    history: () => import('./theme-b/pages/history.vue'),
     bookmark: () => import('./theme-b/pages/bookmark.vue'),
     collect: () => import('./theme-b/pages/collect.vue'),
     search: () => import('./theme-b/pages/search.vue'),
@@ -89,7 +91,6 @@ const themePages: Record<Exclude<ThemeKey, 'Legacy'>, Record<string, () => Promi
     'manga-list': () => import('./theme-d/pages/manga-list.vue'),
     media: () => import('./theme-d/pages/media.vue'),
     'chapter-list': () => import('./theme-d/pages/chapter-list.vue'),
-    history: () => import('./theme-d/pages/history.vue'),
     bookmark: () => import('./theme-d/pages/bookmark.vue'),
     collect: () => import('./theme-d/pages/collect.vue'),
     search: () => import('./theme-d/pages/search.vue'),

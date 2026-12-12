@@ -226,50 +226,6 @@ function loadBatchPage(nextPage: number) {
 </script>
 
 <style scoped>
-:global(.tb-filter-toggle) {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.5rem 1rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #4b5563;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  border-radius: 999px;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: all 0.15s;
-}
-
-:global(.tb-filter-toggle:hover) {
-  background: rgba(255, 255, 255, 1);
-  color: #1f2937;
-}
-
-:global(.tb-filter-toggle.is-open) {
-  color: #2563eb;
-  background: rgba(37, 99, 235, 0.1);
-  border-color: rgba(37, 99, 235, 0.3);
-}
-
-:global(.tb-filter-toggle-icon) {
-  font-size: 1.3rem;
-  line-height: 1;
-}
-
-:global(.tb-filter-dot) {
-  position: absolute;
-  top: 0.2rem;
-  right: 0.4rem;
-  width: 0.7rem;
-  height: 0.7rem;
-  background: #ef4444;
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff;
-}
-
 
 .tb-search {
   display: flex;

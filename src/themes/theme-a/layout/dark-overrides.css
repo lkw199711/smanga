@@ -631,35 +631,35 @@
 	color: var(--sa-text-3);
 }
 
-.sa-dark .manga-list-header .ta-search {
+.sa-dark .list-page-header .ta-search {
 	background: var(--sa-bg-elev) !important;
 	border-color: transparent !important;
 }
-.sa-dark .manga-list-header .ta-search:focus-within,
-.sa-dark .manga-list-header .ta-search.is-active {
+.sa-dark .list-page-header .ta-search:focus-within,
+.sa-dark .list-page-header .ta-search.is-active {
 	background: var(--sa-card) !important;
 	border-color: var(--sa-primary) !important;
 	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25) !important;
 }
-.sa-dark .manga-list-header .ta-search-icon {
+.sa-dark .list-page-header .ta-search-icon {
 	color: var(--sa-text-3) !important;
 }
-.sa-dark .manga-list-header .ta-search-input {
+.sa-dark .list-page-header .ta-search-input {
 	color: var(--sa-text) !important;
 	background: transparent !important;
 }
-.sa-dark .manga-list-header .ta-search-input::placeholder {
+.sa-dark .list-page-header .ta-search-input::placeholder {
 	color: var(--sa-text-3) !important;
 }
-.sa-dark .manga-list-header .ta-search-clear {
+.sa-dark .list-page-header .ta-search-clear {
 	background: var(--sa-bg-hover) !important;
 	color: var(--sa-text-2) !important;
 }
-.sa-dark .manga-list-header .ta-search-clear:hover {
+.sa-dark .list-page-header .ta-search-clear:hover {
 	background: var(--sa-border) !important;
 	color: var(--sa-text) !important;
 }
-.sa-dark .manga-list-header .ta-search-submit {
+.sa-dark .list-page-header .ta-search-submit {
 	background: var(--sa-primary) !important;
 	color: #fff !important;
 }
@@ -680,20 +680,20 @@
 }
 
 /* 筛选切换按钮 */
-.sa-dark .manga-list-header .ta-filter-toggle {
+.sa-dark .list-page-header .ta-filter-toggle {
 	background: var(--sa-bg-elev) !important;
 	color: var(--sa-text-2) !important;
 	border-color: transparent !important;
 }
-.sa-dark .manga-list-header .ta-filter-toggle:hover {
+.sa-dark .list-page-header .ta-filter-toggle:hover {
 	background: var(--sa-bg-hover) !important;
 	color: var(--sa-text) !important;
 }
-.sa-dark .manga-list-header .ta-filter-toggle.is-open {
+.sa-dark .list-page-header .ta-filter-toggle.is-open {
 	color: var(--sa-primary) !important;
 	background: rgba(37, 99, 235, 0.15) !important;
 	border-color: rgba(37, 99, 235, 0.4) !important;
 }
-.sa-dark .manga-list-header .ta-filter-dot {
+.sa-dark .list-page-header .ta-filter-dot {
 	box-shadow: 0 0 0 2px var(--sa-bg) !important;
 }

@@ -25,7 +25,7 @@
         <button v-if="isManga" type="button" :class="actionClass" :disabled="actionsDisabled" @click="openTags">{{ hasPanel ? '修改标签' : '批量修改标签' }}</button>
         <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
         <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
-        <button type="button" :class="hasPanel ? [actionClass, 'manga-list-action--danger'] : 'batch-toolbar-danger'" :disabled="actionsDisabled" @click="openDelete">{{ hasPanel ? deleteVerb : deleteLabel }}</button>
+        <button type="button" :class="hasPanel ? [actionClass, 'list-page-action--danger'] : 'batch-toolbar-danger'" :disabled="actionsDisabled" @click="openDelete">{{ hasPanel ? deleteVerb : deleteLabel }}</button>
       </div>
     </Teleport>
     <button type="button" :class="[triggerClass || actionClass, { 'is-open': triggerClass && batch.active.value }]"
@@ -99,7 +99,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ toggle: [] }>()
 const hasPanel = computed(() => props.panelTarget !== undefined)
-const actionClass = computed(() => hasPanel.value ? 'manga-list-action' : undefined)
+const actionClass = computed(() => hasPanel.value ? 'list-page-action' : undefined)
 const { isDarkMode } = useColorTheme()
 const session = useSessionStore()
 const toolbarRef = ref<HTMLElement | null>(null)

@@ -215,11 +215,6 @@ function loadBatchPage(nextPage: number) {
 </script>
 
 <style scoped>
-:global(.td-filter-toggle) { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; font-size: 1.3rem; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); border-radius: 999px; cursor: pointer; transition: all .2s; position: relative; }
-:global(.td-filter-toggle:hover) { border-color: var(--accent); color: var(--accent); }
-:global(.td-filter-toggle.is-open) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-:global(.td-filter-dot) { position: absolute; top: 0.3rem; right: 0.4rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #ef4444; }
-
 
 .td-search { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1rem; border: 1px solid var(--border); background: var(--bg2); border-radius: 999px; transition: border-color .2s; }
 .td-search:focus-within { border-color: var(--accent); }
@@ -237,11 +232,6 @@ function loadBatchPage(nextPage: number) {
 
 @media (max-width: 76.8rem) {
   .td-search-input { font-size: 1.5rem; }
-}
-
-@media (max-width: 48rem) {
-  :global(.td-filter-toggle:not(.is-open) .manga-list-filter-label) { display: none; }
-  :global(.td-filter-toggle) { padding: 0.5rem 0.8rem; }
 }
 
 .td-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.6rem; }
