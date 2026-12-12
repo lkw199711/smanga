@@ -1,0 +1,753 @@
+/* ==========================================================================
+ * 跨皮肤暗色补充
+ *
+ * 现有暗色覆盖主要停留在布局壳层，页面内部仍有大量写死的浅色。
+ * 这里统一做三件事：
+ *   1) 为 A/B 皮肤补齐组件层已在使用的 --sd-* / --bg* 变量别名；
+ *   2) 统一 Element Plus 暗色变量（含 teleport 到 body 的弹层、骨架屏）；
+ *   3) 对三个皮肤的页面类做兜底覆盖。
+ * 仅作用于暗色根节点，不影响亮色模式。
+ * ========================================================================== */
+
+/* ---- 1. 暗色令牌别名 ---- */
+.sa-dark {
+	--dm-bg: var(--sa-bg);
+	--dm-bg-soft: var(--sa-bg-soft);
+	--dm-card: var(--sa-card);
+	--dm-elev: var(--sa-bg-elev);
+	--dm-hover: var(--sa-bg-hover);
+	--dm-border: var(--sa-border);
+	--dm-text: var(--sa-text);
+	--dm-text-2: var(--sa-text-2);
+	--dm-text-3: var(--sa-text-3);
+	--dm-muted: var(--sa-text-muted);
+	--dm-primary: var(--sa-primary);
+	--dm-primary-bg: var(--sa-primary-bg);
+	--dm-danger: var(--sa-danger);
+}
+
+.tb-dark {
+	--dm-bg: var(--sb-bg);
+	--dm-bg-soft: var(--sb-bg-soft);
+	--dm-card: var(--sb-card);
+	--dm-elev: var(--sb-bg-elev);
+	--dm-hover: var(--sb-bg-hover);
+	--dm-border: var(--sb-border);
+	--dm-text: var(--sb-text);
+	--dm-text-2: var(--sb-text-2);
+	--dm-text-3: var(--sb-text-3);
+	--dm-muted: var(--sb-text-muted);
+	--dm-primary: var(--sb-accent-2);
+	--dm-primary-bg: var(--sb-active-bg);
+	--dm-danger: #f87171;
+}
+
+.sd-dark {
+	--dm-bg: var(--sd-bg);
+	--dm-bg-soft: var(--sd-back);
+	--dm-card: var(--sd-card);
+	--dm-elev: var(--sd-bg2);
+	--dm-hover: var(--sd-hover);
+	--dm-border: var(--sd-border);
+	--dm-text: var(--sd-text);
+	--dm-text-2: var(--sd-text-secondary);
+	--dm-text-3: var(--sd-text-muted);
+	--dm-muted: var(--sd-text-faint);
+	--dm-primary: var(--sd-primary);
+	--dm-primary-bg: var(--sd-primary-bg);
+	--dm-danger: var(--sd-danger);
+}
+
+/* A/B 皮肤补上通用组件使用的 --sd-* 变量，避免回落到硬编码浅色 */
+.sa-dark,
+.tb-dark {
+	--sd-primary: var(--dm-primary);
+	--sd-primary-bg: var(--dm-primary-bg);
+	--sd-back: var(--dm-card);
+	--sd-card: var(--dm-card);
+	--sd-border: var(--dm-border);
+	--sd-border-strong: var(--dm-text-3);
+	--sd-text: var(--dm-text);
+	--sd-text-muted: var(--dm-text-3);
+	--sd-text-secondary: var(--dm-text-2);
+	--sd-text-faint: var(--dm-muted);
+	--sd-hover: var(--dm-hover);
+	--sd-bg: var(--dm-card);
+	--sd-bg2: var(--dm-elev);
+	--sd-bg-hover: var(--dm-hover);
+	--sd-danger: var(--dm-danger);
+	--accent: var(--dm-primary);
+	--bg: var(--dm-bg);
+	--bg2: var(--dm-card);
+	--bg3: var(--dm-elev);
+	--border: var(--dm-border);
+	--fg: var(--dm-text);
+	--fg2: var(--dm-text-2);
+}
+
+/* ---- 2. Element Plus 暗色变量 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark, html.smanga-dark-ui) {
+	color-scheme: dark;
+
+	--el-bg-color: var(--dm-card, #1e293b);
+	--el-bg-color-page: var(--dm-bg, #0f172a);
+	--el-bg-color-overlay: var(--dm-elev, #1f2937);
+	--el-fill-color-blank: var(--dm-card, #1e293b);
+	--el-fill-color: var(--dm-hover, #374151);
+	--el-fill-color-light: var(--dm-elev, #1f2937);
+	--el-fill-color-lighter: var(--dm-bg-soft, #111827);
+	--el-fill-color-extra-light: var(--dm-bg, #0f172a);
+	--el-fill-color-dark: var(--dm-hover, #374151);
+	--el-fill-color-darker: var(--dm-hover, #374151);
+	--el-border-color: var(--dm-border, #334155);
+	--el-border-color-light: var(--dm-border, #334155);
+	--el-border-color-lighter: var(--dm-border, #334155);
+	--el-border-color-extra-light: var(--dm-border, #334155);
+	--el-border-color-dark: var(--dm-text-3, #66758b);
+	--el-border-color-darker: var(--dm-text-3, #7a899f);
+	--el-text-color-primary: var(--dm-text, #e5e7eb);
+	--el-text-color-regular: var(--dm-text-2, #cbd5e1);
+	--el-text-color-secondary: var(--dm-text-3, #94a3b8);
+	--el-text-color-placeholder: var(--dm-muted, #64748b);
+	--el-text-color-disabled: var(--dm-muted, #64748b);
+	--el-disabled-bg-color: var(--dm-bg, #0f172a);
+	--el-disabled-text-color: var(--dm-muted, #64748b);
+	--el-disabled-border-color: var(--dm-border, #334155);
+	--el-color-primary: var(--dm-primary, #60a5fa);
+	--el-dialog-bg-color: var(--dm-card, #1e293b);
+	--el-drawer-bg-color: var(--dm-card, #1e293b);
+	--el-messagebox-bg-color: var(--dm-card, #1e293b);
+	--el-mask-color: rgba(0, 0, 0, 0.6);
+	--el-skeleton-color: var(--dm-elev, #1f2937);
+	--el-skeleton-to-color: var(--dm-hover, #374151);
+}
+
+/* ---- 3. 通用输入 / 文本 / 表格 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+	background-color: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) ::placeholder {
+	color: var(--dm-muted) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.rt-table-wrap, .rt-table, .rt-empty, .ta-table-wrap, .ta-doc-table,
+	.ta-doc-table th, .ta-doc-table td
+) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-table thead th {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-table tbody tr {
+	background: transparent !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-table tbody td {
+	background: transparent !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-table tbody tr:hover td {
+	background: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.rt-pager, .rt-table tbody td::before) {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-pager button {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .rt-pager button:hover:not(:disabled) {
+	background: var(--dm-hover) !important;
+}
+
+/* ---- 4. 共用列表项 / 卡片 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-history-item--A, .t-history-item--B,
+	.t-bookmark-item--A, .t-bookmark-item--B,
+	.t-chapter-item--A, .t-chapter-item--B,
+	.t-continue-item--A, .t-continue-item--B
+) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-history-item--A, .t-history-item--B
+) :is(.t-history-item__title, .t-history-item__sub),
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-bookmark-item--A, .t-bookmark-item--B
+) :is(.t-bookmark-item__title, .t-bookmark-item__sub),
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-chapter-item--A, .t-chapter-item--B
+) :is(.t-chapter-item__title, .t-chapter-item__sub),
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-continue-item--A, .t-continue-item--B
+) :is(.t-continue-item__title, .t-continue-item__meta) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-history-item--A, .t-history-item--B
+) .t-history-item__sub,
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-bookmark-item--A, .t-bookmark-item--B
+) .t-bookmark-item__sub,
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-chapter-item--A, .t-chapter-item--B
+) .t-chapter-item__sub,
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-continue-item--A, .t-continue-item--B
+) .t-continue-item__meta {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-history-item--A, .t-history-item--B
+) .t-history-item__progress,
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-bookmark-item--A, .t-bookmark-item--B
+) .t-bookmark-item__progress,
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-continue-item--A, .t-continue-item--B
+) .t-continue-item__progress {
+	background: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-manga-card--A, .t-manga-card--B) :is(.t-manga-card__name, .t-manga-card__meta) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-manga-card--A, .t-manga-card--B) .t-manga-card__meta {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-cover--A, .t-cover--B) {
+	background-color: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.t-history-item__read, .t-continue-item__unread, .t-manga-card__unread
+) {
+	background: rgba(15, 23, 42, 0.88) !important;
+	color: var(--dm-text) !important;
+}
+
+/* ---- 5. 皮肤 A 页面 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.ta-content, .ta-manage-content, .ta-card, .ta-manage-card,
+	.ta-media-card, .ta-modal-card, .ta-dialog
+) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.ta-media-name, .ta-manage-card-title, .ta-modal-title,
+	.ta-section h2, .ta-section h3, .ta-field-title, .ta-form-label,
+	.ta-toolbar-title h1, .ta-head-left h1
+) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.ta-media-meta, .ta-manage-card-desc, .ta-section p, .ta-section li,
+	.ta-section ol, .ta-section ul, .ta-version-desc, .ta-field span,
+	.ta-doc-table th, .ta-doc-table td, .ta-empty, .ta-form-group label,
+	.ta-label
+) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-media-path, .ta-tip, .ta-db-hint) {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-media-cover, .ta-media-placeholder, .ta-grid-cover, .ta-skeleton) {
+	background: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-media-placeholder {
+	background: linear-gradient(135deg, var(--dm-elev), var(--dm-hover)) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-input, .ta-select, .ta-search, .ta-search-input, .ta-form-group input) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-search:focus-within, .ta-search.is-active) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-primary) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-search-icon, .ta-search-clear, .ta-search-input::placeholder) {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-btn-ghost, .ta-filter-toggle, .ta-sort-chip, .ta-tab) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-btn-ghost:hover, .ta-filter-toggle:hover, .ta-sort-chip:hover) {
+	background: var(--dm-hover) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-tab.active {
+	background: var(--dm-primary) !important;
+	border-color: var(--dm-primary) !important;
+	color: #fff !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-tabs, .ta-doc-table, .ta-table-wrap) {
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-section code {
+	background: var(--dm-elev) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-code {
+	background: #0b1220 !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-field-value, .ta-path-content, .ta-link-item, .ta-feature-item, .ta-style-option) {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-pagination span, .ta-pagination button) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-pagination button {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-login-card, .ta-init-card) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-login-card h2, .ta-login-sub, .ta-apk-box a) {
+	color: var(--dm-text-2) !important;
+}
+
+/* ---- 6. 皮肤 B 页面 ---- */
+:is(.tb-dark) :is(.tb-card, .tb-btn, .tb-login-card, .tb-media-card) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) :is(
+	.tb-page-head h1, .tb-title, .tb-section-title, .tb-media-name, .sb-hero-title,
+	.sb-section-head h2, .tb-login-card h2
+) {
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) :is(
+	.tb-empty, .tb-desc, .tb-author, .tb-back, .tb-search-icon, .tb-search-input,
+	.tb-search-clear, .tb-login-sub, .tb-apk-box a, .tb-media-name
+) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.tb-dark) :is(.tb-search, .tb-search:focus-within, .tb-search.is-active, .tb-sort-chip, .tb-filter-toggle, .tb-input, .tb-select, .tb-login-card input) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) :is(.tb-sort-chip:hover, .tb-filter-toggle:hover, .tb-btn-icon:hover, .tb-back:hover) {
+	background: var(--dm-hover) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) :is(.tb-media-placeholder, .sb-hero, .sb-hero-chip) {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+/* 皮肤 B 移动端壳层 */
+:is(.tb-dark) :is(.sb-mobile-header, .sb-mobile-sidebar, .sb-mobile-nav-bar, .sb-header-user-dropdown) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) :is(.sb-nav-item, .sb-sec-item, .sb-user-dropdown-item, .sb-close-sidebar) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.tb-dark) :is(.sb-nav-item:active, .sb-sec-item:active, .sb-user-dropdown-item:active) {
+	background: var(--dm-hover) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.tb-dark) .sb-manage-toggle {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+/* ---- 7. 皮肤 D 页面 ---- */
+:is(.sd-dark) :is(
+	.td-tab, .td-manage-content, .td-manage-card, .td-modal-card,
+	.td-input, .td-select, .td-btn-ghost, .td-pagination button
+) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sd-dark) :is(
+	.td-manage-card-title, .td-modal-title, .td-title, .td-section-title,
+	.td-manga-name, .td-chapter-head-title
+) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sd-dark) :is(
+	.td-manage-card-desc, .td-label, .td-desc, .td-author, .td-back,
+	.td-btn-ghost, .td-pagination span, .td-chapter-name
+) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sd-dark) :is(.td-manga-cover, .td-reader-mode, .td-reader-progress) {
+	background: var(--dm-elev) !important;
+}
+
+:is(.sd-dark) :is(.td-btn-icon:hover, .td-back:hover) {
+	background: var(--dm-hover) !important;
+}
+
+/* 皮肤 D 阅读器 */
+:is(.sd-dark) :is(.td-reader-top, .td-reader-bottom, .td-chapter-panel) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sd-dark) :is(.td-reader-layout, .td-reader-btn, .td-reader-page) {
+	color: var(--dm-text-2) !important;
+}
+
+/* ---- 8. 共用设置页（A/B 皮肤需要暗色令牌，D 已由 --sd-* 驱动） ---- */
+:is(.sa-dark, .tb-dark) .setting-page {
+	--setting-card-background: var(--dm-card) !important;
+	--setting-card-border: var(--dm-border) !important;
+	--setting-footer-background: var(--dm-card) !important;
+	--setting-heading: var(--dm-text) !important;
+	--setting-label: var(--dm-text-2) !important;
+	--setting-value: var(--dm-text) !important;
+	--setting-note: var(--dm-text-3) !important;
+	--setting-row-border: var(--dm-border) !important;
+	--setting-control-background: var(--dm-elev) !important;
+	--setting-control-text: var(--dm-text) !important;
+	--setting-switch-background: var(--dm-hover) !important;
+	--setting-secondary-background: var(--dm-elev) !important;
+	--setting-secondary-hover: var(--dm-hover) !important;
+	--setting-primary-text: #fff !important;
+}
+
+/* ---- 9. 弹层类（部分组件渲染在皮肤根节点之外） ---- */
+html.smanga-dark-ui .theme-alert-dialog {
+	background: var(--dm-card, #1e293b);
+	border-color: var(--dm-border, #334155);
+	color: var(--dm-text, #e5e7eb);
+}
+
+html.smanga-dark-ui :is(.theme-alert-message, .theme-alert-cancel) {
+	color: var(--dm-text-2, #cbd5e1);
+}
+
+html.smanga-dark-ui .theme-alert-cancel {
+	background: var(--dm-elev, #1f2937);
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tm-edit-dialog, .tm-create-dialog, .ta-dialog) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tm-field input, .tm-field select, .tm-field textarea, .ta-select, .tm-sort-select) {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-field span, .s-form-title) {
+	color: var(--dm-text-2) !important;
+}
+
+/* ---- 10. 目录浏览（变量写在元素自身，祖先 .sa-dark 的继承会被基础规则覆盖） ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) .t-folder-browser.is-a {
+	--browser-accent: var(--dm-primary) !important;
+	--browser-text: var(--dm-text) !important;
+	--browser-muted: var(--dm-text-3) !important;
+	--browser-card: var(--dm-card) !important;
+	--browser-soft: var(--dm-hover) !important;
+	--browser-border: var(--dm-border) !important;
+}
+
+:is(.tb-dark) .t-folder-browser.is-b {
+	--browser-accent: var(--dm-primary) !important;
+	--browser-text: var(--dm-text) !important;
+	--browser-muted: var(--dm-text-3) !important;
+	--browser-card: var(--dm-card) !important;
+	--browser-soft: var(--dm-hover) !important;
+	--browser-border: var(--dm-border) !important;
+}
+
+/* ---- 11. 收藏 / 标签页等网格标题 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-grid-name) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-grid-cover, .ta-grid-card) {
+	background-color: var(--dm-elev) !important;
+}
+
+/* ---- 12. 帮助文档提示块 / 注意事项 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-note {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-tip, .ta-note-info) {
+	background: rgba(14, 165, 233, 0.14) !important;
+	border-left-color: #38bdf8 !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-note-warning {
+	background: rgba(245, 158, 11, 0.14) !important;
+	border-left-color: #f59e0b !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-tip, .ta-note) :is(p, strong, code) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-version {
+	background: var(--dm-primary-bg) !important;
+	color: var(--dm-primary) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-version-num) {
+	color: var(--dm-primary) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-version-item) {
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-footer {
+	color: var(--dm-text-3) !important;
+}
+
+/* ---- 13. 通用 Tabs（收藏页等） ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-tabs--A, .t-tabs--B) {
+	border-bottom-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-tabs--A, .t-tabs--B) .t-tab {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-tabs--A, .t-tabs--B) .t-tab:hover {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-tabs--A, .t-tabs--B) .t-tab--active {
+	color: var(--dm-primary) !important;
+	border-bottom-color: var(--dm-primary) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.t-tabs--A, .t-tabs--B) .t-tab__badge {
+	background: var(--dm-primary-bg) !important;
+	color: var(--dm-primary) !important;
+}
+
+/* ---- 14. 存储根管理 / 漫画迁移工具（公共组件） ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-root, .dmt-root) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(
+	.srm-head p, .srm-card code, .srm-details dt, .srm-description,
+	.srm-check-message, .srm-empty, .srm-pager, .srm-dialog-head p,
+	.srm-form small, .srm-form em, .srm-preset small,
+	.dmt-head p, .dmt-recent p, .dmt-field small, .dmt-mirror small,
+	.dmt-arrow, .dmt-recent-paths, .dmt-target-status
+) {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-details dd, .srm-form label > span) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-note, .dmt-note) {
+	background: rgba(37, 99, 235, 0.14) !important;
+	border-color: rgba(96, 165, 250, 0.35) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-card, .srm-empty, .srm-dialog, .dmt-card, .dmt-recent-list) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-btn-secondary, .srm-pager button, .srm-preset, .dmt-btn-secondary) {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-btn-secondary:hover, .srm-preset:hover, .srm-preset.active) {
+	background: var(--dm-hover) !important;
+	border-color: var(--dm-primary) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-form input, .srm-form select, .srm-form textarea, .srm-search input, .dmt-path-row input, .dmt-path-row select) {
+	background: var(--dm-elev) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-form input:disabled, .srm-check-message, .srm-icon) {
+	background: var(--dm-elev) !important;
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-icon, .srm-preset-icon) {
+	color: var(--dm-primary) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-card-actions, .srm-dialog-head, .srm-dialog-foot, .dmt-actions, .dmt-recent-list li + li) {
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-close:hover, .dmt-btn-secondary:hover) {
+	background: var(--dm-hover) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-status.available, .srm-test-result.ok, .dmt-check.ok) {
+	background: rgba(34, 197, 94, 0.16) !important;
+	border-color: rgba(34, 197, 94, 0.35) !important;
+	color: #86efac !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-status.unavailable, .dmt-check.error) {
+	background: rgba(239, 68, 68, 0.16) !important;
+	border-color: rgba(239, 68, 68, 0.35) !important;
+	color: #fca5a5 !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-status.unknown, .srm-status.disabled) {
+	background: var(--dm-elev) !important;
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.srm-test-result.error, .dmt-mirror) {
+	background: rgba(245, 158, 11, 0.14) !important;
+	border-color: rgba(245, 158, 11, 0.35) !important;
+	color: #fcd34d !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .dmt-mirror strong {
+	color: #fcd34d !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .dmt-link {
+	background: var(--dm-primary-bg) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-primary) !important;
+}
+
+/* ---- 15. 零散管理控件 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.ta-checkbox) {
+	color: var(--dm-text-2) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-dialog-close:hover {
+	background: var(--dm-hover) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .ta-switch-slider::before {
+	background: var(--dm-hover) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) .batch-item-check {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.cover-img, .icon-is-read) {
+	background-color: var(--dm-elev) !important;
+}
+
+/* ---- 16. 标题与皮肤 D/B 标签补充 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(h1, h2, h3, h4) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-toolbar-title h1) {
+	color: var(--dm-text) !important;
+}
+
+:is(.sd-dark) .td-tab.active {
+	background: var(--dm-primary) !important;
+	border-color: var(--dm-primary) !important;
+	color: #fff !important;
+}
+
+/* ---- 17. 皮肤 B 媒体封面 / 皮肤 D 移动端顶栏 ---- */
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-media-cover, .tb-media-placeholder, .ta-media-cover, .td-manga-cover) {
+	background: var(--dm-elev) !important;
+}
+
+:is(.sa-dark, .tb-dark, .sd-dark) :is(.tb-media-meta, .tb-media-path) {
+	color: var(--dm-text-3) !important;
+}
+
+:is(.sd-dark) .sd-mobile-header {
+	background: var(--dm-card) !important;
+	border-color: var(--dm-border) !important;
+	color: var(--dm-text) !important;
+}

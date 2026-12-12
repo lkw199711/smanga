@@ -6,6 +6,7 @@ import i18n from '@/i18n';
 
 import 'reset-css';
 import './style/public.less';
+import './themes/dark-shared.css';
 import './assets/icon/iconfont.css';
 import './assets/colour/iconfont.css';
 import './assets/colour/iconfont.js';

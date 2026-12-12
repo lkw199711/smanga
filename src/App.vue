@@ -16,7 +16,7 @@ import { global_set_json, Cookies } from '@/utils';
 import { config, pageSizeConfig, userConfig } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
 import languages from '@/store/language';
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme } from '@/style/theme';
 import userApi from './api/account';
@@ -33,6 +33,12 @@ const route = useRoute();
 const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
+
+// 暗色主题同时标记在 html 上，供 teleport 到 body 的弹层/骨架屏继承暗色变量。
+watchEffect(() => {
+	const dark = preferencesStore.colorTheme === 'dark' || preferencesStore.themeDColor === 'dark';
+	document.documentElement.classList.toggle('smanga-dark-ui', dark);
+});
 
 const elLocale = computed(() => {
 	const index = userConfig.language;
