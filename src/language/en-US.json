@@ -1,5 +1,15 @@
 {
   "404": "The file you requested does not exist",
+  "mangaListLayout": {
+    "switchTo": "Switch to {layout}",
+    "grid": "Grid",
+    "paged": "Pages",
+    "infinite": "Infinite scroll",
+    "list": "List",
+    "loadFailed": "Could not load manga",
+    "retry": "Retry",
+    "loadingMore": "Loading more manga…"
+  },
   "sidebar": {
     "media": "Media",
     "manage": "Management",

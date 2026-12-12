@@ -15,6 +15,8 @@ export interface AutoPageSizeOptions {
 	kind?: MaybeRefOrGetter<PageSizeKind>
 	/** Header used to anchor the measurement before the list renders. */
 	layoutHeader?: Ref<HTMLElement | null>
+	/** In-flow footer below the grid, including the spacing above the pager. */
+	layoutFooter?: Ref<HTMLElement | null>
 	/** Estimate row sizes independently of the currently loaded results. */
 	useItemEstimate?: boolean
 	/** Space kept for the pager below the list, in CSS pixels. */
@@ -86,13 +88,13 @@ function findScrollPort(element: HTMLElement): HTMLElement | null {
 	return null
 }
 
-function visibleMobileNavHeight() {
+function visibleMobileNavHeight(layoutBottom?: number) {
 	const nav = document.querySelector<HTMLElement>(MOBILE_NAV_SELECTOR)
 	if (!nav) return 0
 	const style = getComputedStyle(nav)
 	if (style.display === 'none' || style.visibility === 'hidden') return 0
 	const rect = nav.getBoundingClientRect()
-	return rect.height > 0 ? rect.height : 0
+	return Math.max(0, Math.min(rect.bottom, layoutBottom ?? rect.bottom) - rect.top)
 }
 
 function firstRowColumnCount(rects: DOMRect[]) {
@@ -262,12 +264,14 @@ export function useAutoPageSize(
 		const layoutTop = Math.max(contentTop + scrollOffset, scrollPortRect?.top || 0)
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
+		const footer = options.layoutFooter?.value
+		const bottomPadding = footer && scrollPort ? finitePixel(getComputedStyle(scrollPort).paddingBottom) : 0
 		const configuredReserve = Number(toValue(options.bottomReserve))
-		const pagerReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
-			? configuredReserve
-			: rootFontSize * 10
-		const navHeight = visibleMobileNavHeight()
-		const usableHeight = Math.max(0, layoutHeight - pagerReserve - navHeight)
+		const fallbackReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
+			? configuredReserve : rootFontSize * 10
+		const pagerReserve = footer?.getBoundingClientRect().height ?? fallbackReserve
+		const navHeight = visibleMobileNavHeight(footer ? layoutBottom : undefined)
+		const usableHeight = Math.max(0, layoutHeight - pagerReserve - Math.max(navHeight, bottomPadding))
 		const rows = Math.max(1, Math.floor((usableHeight + rowGap) / (rowHeight + rowGap)))
 		const maxPageSize = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
 		const calculatedPageSize = Math.min(maxPageSize, columns * rows)
@@ -275,7 +279,7 @@ export function useAutoPageSize(
 		// 容器高度会随“本页实际渲染条数”变化。容量在 N / N-1 之间来回抖动时
 		// 会触发无限重载（收藏页章节 Tab 实测为 3/4 循环）；相差 1 不改变可见
 		// 行数，保持原容量即可。
-		const keepPreviousSize = !options.useItemEstimate && autoPageSize.value > 0
+		const keepPreviousSize = !footer && !options.useItemEstimate && autoPageSize.value > 0
 			&& Math.abs(calculatedPageSize - autoPageSize.value) <= 1
 		if (!keepPreviousSize) autoPageSize.value = calculatedPageSize
 		measurementReady.value = true
@@ -303,6 +307,8 @@ export function useAutoPageSize(
 			resizeObserver.observe(element)
 			const header = options.layoutHeader?.value
 			if (header) resizeObserver.observe(header)
+			const footer = options.layoutFooter?.value
+			if (footer) resizeObserver.observe(footer)
 			if (observedScrollPort && observedScrollPort !== element) {
 				resizeObserver.observe(observedScrollPort)
 			}
@@ -319,7 +325,7 @@ export function useAutoPageSize(
 		scheduleMeasure(120)
 	}
 
-	watch([container, () => options.layoutHeader?.value], () => nextTick(connectObservers), { flush: 'post' })
+	watch([container, () => options.layoutHeader?.value, () => options.layoutFooter?.value], () => nextTick(connectObservers), { flush: 'post' })
 	watch(
 		() => [
 			currentKind(options.kind),

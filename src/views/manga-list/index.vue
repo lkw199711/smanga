@@ -4,14 +4,24 @@
 		<BatchToolbar
 		  :batch="batch"
 		  kind="manga"
-		  :rows="list"
-		  :scope="JSON.stringify([route.query.mediaId, route.query.parentPath, route.query.byParentPath])"
-		  :disabled="loading"
+		  :rows="continuous ? feed?.rows ?? [] : list"
+		  :scope="JSON.stringify([route.query.mediaId, route.query.parentPath, route.query.byParentPath, continuous])"
+		  :disabled="continuous ? feed?.loading ?? true : loading"
 		  :refresh="refreshBatch"
 		/>
 		<div class="touch-dom">
+			<MangaInfiniteList v-if="continuous" ref="feed" :media-id="mediaId" :order="browse.orderBy"
+				:parent-path="route.query.byParentPath ? String(route.query.parentPath) : undefined">
+				<template #default="{ rows }">
+					<div class="manga-list-box">
+						<manga v-for="item in rows" v-batch-item="batch.item('manga', item)" :key="item.mangaId"
+							viewType="block" :mangaInfo="item" @contextmenu.prevent="context_menu(item)" />
+					</div>
+				</template>
+				<template #empty><p class="manga-feed-empty">暂无漫画</p></template>
+			</MangaInfiniteList>
 			<!-- 加载骨架屏 -->
-			<template v-if="loading">
+			<template v-else-if="loading">
 				<list-skeleton />
 			</template>
 
@@ -24,11 +34,11 @@
 		</div>
 
 		<!--分页组件-->
-		<media-pager ref="pager" :page="page" :page-size="browse.mangaListPageSize" :count="count"
+		<media-pager v-if="!continuous" ref="pager" :page="page" :page-size="browse.mangaListPageSize" :count="count"
 			:page-size-config="browse.mangaListPageSizes" @page-change="page_change" />
 
 		<!--功能菜单-->
-		<rightSidebar :mangaInfo="mangaInfo" v-model:rightSidebarVisible="rightSidebarVisible" @reload="page_change" />
+		<rightSidebar :mangaInfo="mangaInfo" v-model:rightSidebarVisible="rightSidebarVisible" @reload="refreshMangaList" />
 	</div>
 </template>
 
@@ -39,6 +49,8 @@ export default { name: 'manga-list' };
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
+import MangaInfiniteList from '@/themes/components/manga-infinite-list.vue';
+import { preferencesStore } from '@/store/preferences';
 import {
 	computed,
 	watch,
@@ -57,6 +69,9 @@ import queue from '@/store/quque';
 import useBrowseStore from '@/store/browse';
 const browse = useBrowseStore();
 const route = useRoute();
+const continuous = computed(() => preferencesStore.mangaListLayout === 'infinite');
+const feed = ref<InstanceType<typeof MangaInfiniteList> | null>(null);
+let pageLoadSequence = 0;
 
 let page = ref(1);
 let count = ref(-1);
@@ -88,6 +103,11 @@ onMounted(() => {
 	touch_page_change();
 });
 
+watch(continuous, (enabled) => {
+	if (enabled) pageLoadSequence++;
+	else reload();
+});
+
 function touch_page_change() {
 
 	const listDom = document.querySelector('.touch-dom');
@@ -100,7 +120,7 @@ function touch_page_change() {
 	var moveX = 0;
 
 	listDom.addEventListener('touchstart', function (this: HTMLDivElement, e: any) {
-		if (config.viewType === 'list') return;
+		if (continuous.value || config.viewType === 'list') return;
 		// 得到初始的手指坐标
 		startX = e.targetTouches[0].pageX;
 		// 获取盒子坐标
@@ -108,7 +128,7 @@ function touch_page_change() {
 	}, { passive: true })
 
 	listDom.addEventListener('touchmove', function (this: HTMLDivElement, e: any) {
-		if (config.viewType === 'list') return;
+		if (continuous.value || config.viewType === 'list') return;
 		// 手指的移动距离= 手指移动之后的坐标 - 手指初始的坐标
 		moveX = e.targetTouches[0].pageX - startX;
 		// 移动盒子，盒子原来的位置+手指移动的距离
@@ -118,7 +138,7 @@ function touch_page_change() {
 	}, { passive: true })
 
 	listDom.addEventListener('touchend', function (this: HTMLDivElement, e) {
-		if (config.viewType === 'list') return;
+		if (continuous.value || config.viewType === 'list') return;
 		this.style.left = '0';
 
 		// 向左滑动,向右翻页
@@ -145,11 +165,13 @@ async function page_change(
 	pageParams = 1,
 	pageSize: number = browse.mangaListPageSize
 ) {
+	if (continuous.value) return;
 	const byParentPath = route.query.byParentPath;
 	const parentPath = route.query.parentPath;
 
 	if (pageParams !== 1 && count.value !== -1 && pageParams > Math.ceil(count.value / pageSize)) return;
 	if (pageParams < 1) return;
+	const sequence = ++pageLoadSequence;
 
 	// 获取页码
 	page.value = pageParams;
@@ -167,6 +189,7 @@ async function page_change(
 		res = await mangaApi.get(mediaId.value, page.value, pageSize, browse.orderBy);
 	}
 
+	if (sequence !== pageLoadSequence) return;
 	list.value = res.list;
 	count.value = res.count;
 
@@ -183,6 +206,11 @@ function reload() {
 	page_change(browse.mangaListPage, browse.mangaListPageSize);
 }
 
+function refreshMangaList(pageParams?: number, pageSize?: number) {
+	if (continuous.value) return feed.value?.refresh();
+	return page_change(pageParams, pageSize);
+}
+
 /**
  * 打开右侧菜单
  */
@@ -194,6 +222,7 @@ function context_menu(mangaInfoProps: mangaType) {
 const batch = useBatchSelection()
 
 function refreshBatch() {
+  if (continuous.value) return feed.value?.refresh()
   return refreshBatchPage(
     (p) => page_change(p, browse.mangaListPageSize),
     page.value,
@@ -203,3 +232,10 @@ function refreshBatch() {
 </script>
 
 <style src="@/style/manga-list.less" scoped lang="less"></style>
+
+<style scoped>
+.manga-feed-empty {
+	padding-block: 4rem;
+	text-align: center;
+}
+</style>

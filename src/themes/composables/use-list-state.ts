@@ -43,10 +43,14 @@ export function useThemeListPagination(
 
 	const pageSize = computed<number>({
 		get: () => readPosition().pageSize,
-		set: value => store.set(resolvedKey.value, readPosition().page, value),
+		set: value => setPage(readPosition().page, value),
 	})
 
 	function setPage(nextPage: number, nextPageSize = pageSize.value) {
+		const position = readPosition()
+		if (nextPageSize !== position.pageSize) {
+			position.followsAutomaticPageSize = nextPageSize === (pageSizes.value[0] ?? defaultPageSize.value)
+		}
 		store.set(resolvedKey.value, nextPage, nextPageSize)
 	}
 
@@ -54,19 +58,17 @@ export function useThemeListPagination(
 		store.reset(resolvedKey.value, defaultPageSize.value)
 	}
 
-	// 自动基准容量变化时同步仍跟随自动值的列表；手动选择的容量保持不变。
-	watch(pageSizes, (sizes, previousSizes) => {
+	// Returning to a list in another layout should remeasure its automatic size.
+	watch([pageSizes, resolvedKey], ([sizes]) => {
 		if (!sizes.length) return
 		const position = readPosition()
-		const previousDefault = previousSizes?.[0] || 1
-		const followsAutomaticSize = position.pageSize <= 1 || position.pageSize === previousDefault
-		if (!followsAutomaticSize || position.pageSize === sizes[0]) return
+		if (position.followsAutomaticPageSize === false || position.pageSize === sizes[0]) return
 
 		const value = sizes[0]
 		const firstItemIndex = (position.page - 1) * position.pageSize
 		const anchoredPage = Math.floor(firstItemIndex / value) + 1
 		store.set(resolvedKey.value, anchoredPage, value)
-	})
+	}, { immediate: true })
 
 	return { page, pageSize, pageSizes, reset, setPage }
 }

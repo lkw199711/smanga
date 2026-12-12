@@ -13,6 +13,8 @@ import CollectB from '@/themes/theme-b/pages/collect.vue'
 import CollectD from '@/themes/theme-d/pages/collect.vue'
 import LegacyCollect from '@/views/collect/index.vue'
 import LegacyTagList from '@/views/tag-list/index.vue'
+import LegacyMangaList from '@/views/manga-list/index.vue'
+import LegacyTopNav from '@/layout/components/top-nav.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
 import { resolveLayout } from '@/themes/resolver'
@@ -46,6 +48,10 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'fixture', component: Library },
     { path: '/tag-list', name: 'tag-list', component: LegacyTagList },
+    {
+      path: '/manga-list', name: 'manga-list', meta: { view: 'list' },
+      component: { render: () => [h(LegacyTopNav), h(LegacyMangaList)] },
+    },
     { path: '/manga-info', name: 'manga-info', component: MangaDetail },
     {
       path: '/t',
@@ -99,7 +105,11 @@ Object.assign(window, {
     config.isMobile = mobile
     useSessionStore().role = admin ? 'admin' : 'user'
     userConfig.order = 'updateTimeDesc'
-    await router.push(`/t/media/${mediaId}`)
+    if (theme === 'Legacy') {
+      config.screenType = mobile ? 'mini' : 'large'
+      useBrowseStore().mangaListPage = 1
+    }
+    await router.push(theme === 'Legacy' ? `/manga-list?mediaId=${mediaId}` : `/t/media/${mediaId}`)
     current.value = 'route'
   },
   backFromDetail() {

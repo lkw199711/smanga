@@ -81,6 +81,7 @@
 					<input v-model="keyword" placeholder="搜索漫画、章节、标签…" @keyup.enter="goSearch" />
 				</div>
 				<div class="sd-top-actions">
+					<MangaListLayoutToggle v-if="route.name === 't-manga-list'" class="sd-btn" />
 					<div class="sd-sort-wrap" ref="sortWrapRef">
 						<button class="sd-btn sd-sort-btn" @click="toggleSortDropdown">
 							<span>{{ currentSortLabel }}</span>
@@ -152,6 +153,7 @@ import languages from '@/store/language'
 import type { ThemeKey } from '@/themes/store'
 import { themeState, setTheme } from '@/themes/store'
 import ThemeContextMenu from '@/themes/components/theme-context-menu.vue'
+import MangaListLayoutToggle from '@/themes/components/manga-list-layout-toggle.vue'
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import './dark-overrides.css'
 import { useThemeUiStore } from '@/store/theme-ui'

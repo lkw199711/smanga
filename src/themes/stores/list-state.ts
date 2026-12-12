@@ -4,6 +4,7 @@ import type { TagMatchMode } from '@/type/tag'
 export interface ThemeListPosition {
 	page: number
 	pageSize: number
+	followsAutomaticPageSize?: boolean
 }
 
 export interface ThemeSearchState extends ThemeListPosition {
@@ -94,6 +95,7 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 			const position = this.ensure(key, defaultPageSize)
 			position.page = 1
 			position.pageSize = positiveInteger(defaultPageSize, position.pageSize)
+			position.followsAutomaticPageSize = true
 		},
 
 		remove(key: string) {

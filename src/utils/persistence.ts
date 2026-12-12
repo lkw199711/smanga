@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
 	colorTheme: 'theme',
 	softBackground: 'useSoftBackground',
 	themeDColor: 'smanga-theme-d-color',
+	mangaListLayout: 'smanga.manga-list-layout',
 	mangaPageSize: 'mangaPageSize',
 	chapterPageSize: 'chapterPageSize',
 	language: 'language',

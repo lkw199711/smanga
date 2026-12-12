@@ -25,6 +25,8 @@ const tagManga = Array.from({ length: 130 }, (_, index) => {
   return { mangaId: 1000 + number, mediaId: 1, mangaName: 'Result ' + number, tags }
 })
 const tagReadCounts = { 1: 123, 2: 210, 205: 750 }
+const feedLibraryId = 42
+const feedMangaCount = 23
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWioAAAAASUVORK5CYII=', 'base64')
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 
@@ -48,7 +50,7 @@ async function eventually(check, message) {
   assert.fail(message)
 }
 
-function fixtureServer(outDir, requests, tagFixture) {
+function fixtureServer(outDir, requests, tagFixture, feedFixture) {
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const endpoint = url.pathname.replace(/^\/api\//, '')
@@ -91,8 +93,16 @@ function fixtureServer(outDir, requests, tagFixture) {
         count = available.length
         list = available.slice(offset, offset + size).map(({ tags, ...manga }) => manga)
       } else if (endpoint === 'manga') {
-        count = params.keyWord ? 1 : 60
-        list = slice(count, id => ({ ...fixtureManga, mangaId: id, mangaName: `Volume ${id}`, chapterCount: 10 }))
+        const isFeedLibrary = Number(params.mediaId) === feedLibraryId
+        if (isFeedLibrary && page === feedFixture.failedPage) {
+          await delay(200)
+          return json(null, 503)
+        }
+        count = params.keyWord ? 1 : isFeedLibrary ? feedMangaCount : 60
+        list = slice(count, id => ({
+          ...fixtureManga, mangaId: isFeedLibrary ? 300 + id : id,
+          mangaName: `Volume ${id}`, chapterCount: 10,
+        }))
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
           code: 200, list, count, mediaName: 'A library with a long name',
         }))
@@ -169,7 +179,8 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
   const profile = join(temp, 'browser')
   const requests = []
   const tagFixture = { deleted: new Set(), failed: false, delay: 0, limit: tagManga.length }
-  const server = fixtureServer(outDir, requests, tagFixture)
+  const feedFixture = { failedPage: 0 }
+  const server = fixtureServer(outDir, requests, tagFixture, feedFixture)
   let browser
   let debuggerSession
   try {
@@ -592,6 +603,11 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       const toggle = '.sa-mobile-header .batch-toolbar-trigger button'
       const selection = '.sa-mobile-header .manga-list-header-selection'
       await evaluateUntil(`Boolean(document.querySelector('${toggle}'))`, 'Batch toggle did not load')
+      assert.ok(await evaluate(`(() => {
+        const button = document.querySelector('.sa-mobile-header .manga-list-layout-toggle')
+        const { left, right, width } = button.getBoundingClientRect()
+        return left >= 0 && right <= innerWidth && width >= 32
+      })()`), 'The layout button should fit in the 320px mobile header')
       await click('.sa-mobile-header button[aria-controls]')
       await change('.sa-mobile-header .ta-search-input', 'Volume')
       const exitFilter = '.sa-mobile-header .manga-list-header-search > button'
@@ -601,6 +617,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await click(exitFilter)
       await click(toggle)
       await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '1'`, 'Selection controls did not slide into view')
+      assert.equal(await evaluate('document.querySelector(".sa-mobile-header .manga-list-layout-toggle").disabled'), true)
       const layout = await evaluate(`(() => {
         const actions = document.querySelector('${selection}')
         const exit = document.querySelector('${toggle}')
@@ -664,6 +681,164 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       } finally {
         await evaluate('window.restoreMangaConsole()')
       }
+    })
+    async function reloadFixture() {
+      await send('Page.reload')
+      await eventually(() => evaluate('Boolean(document.querySelector(".test-library .t-manga-card"))').catch(() => false), 'Fixture did not reload')
+    }
+
+    await t.test('cold refresh restores three measured rows in the paginated layout', async () => {
+      await viewport(390, 815)
+      await evaluate('localStorage.setItem("smanga.manga-list-layout", "masonry")')
+      await reloadFixture()
+      await evaluate("window.showMangaRoute('A', true, true, 2)")
+      await evaluateUntil('document.querySelectorAll(".ta-grid .t-manga-card").length === 9', 'Cold refresh did not load nine cards')
+      assert.equal(calls('manga').findLast(call => call.mediaId === '2').pageSize, '9')
+      assert.ok(await evaluate('Boolean(document.querySelector(".ta-manga-list .media-pager"))'))
+      assert.equal(await evaluate(`new Set([...document.querySelectorAll('.ta-grid .t-manga-card')].map(card => Math.round(card.getBoundingClientRect().top))).size`), 3)
+    })
+
+    await t.test('automatically sized manga pages fit with their pager', async () => {
+      const measurements = []
+      for (const [index, [theme, width, height, mediaId]] of [
+        ['A', 390, 815], ['B', 390, 815], ['D', 390, 815],
+        ['A', 1440, 830], ['B', 1280, 760], ['D', 1440, 830, 55],
+        ['A', 390, 815, 55],
+      ].entries()) {
+        await viewport(width, height)
+        await evaluate(`window.showMangaRoute('${theme}', ${width < 768}, true, ${mediaId ?? 50 + index})`)
+        await evaluateUntil('Boolean(document.querySelector(".manga-list-controls .media-pager")) && document.querySelectorAll(".manga-list-controls .t-manga-card").length > 0', 'The manga page did not load')
+        await delay(250)
+        const geometry = await evaluate(`(() => {
+          const pager = document.querySelector('.manga-list-controls .media-pager')
+          const grid = pager.closest('.manga-list-controls').querySelector('.t-manga-card').parentElement
+          let port = pager.parentElement
+          while (!['auto', 'scroll'].includes(getComputedStyle(port).overflowY)) port = port.parentElement
+          const nav = document.querySelector('[class$="-mobile-nav-bar"]')
+          return {
+            overflowY: port.scrollHeight - port.clientHeight,
+            overflowX: port.scrollWidth - port.clientWidth,
+            bottomPadding: getComputedStyle(port).paddingBottom,
+            pagerHeight: pager.offsetHeight,
+            pagerMargin: getComputedStyle(pager).marginTop,
+            navHeight: nav?.offsetHeight || 0,
+            gridHeight: grid.offsetHeight,
+            cards: grid.children.length,
+          }
+        })()`)
+        measurements.push({ theme, width, height, ...geometry })
+      }
+      assert.ok(measurements.every(({ overflowY, overflowX }) => overflowY <= 0 && overflowX <= 0), JSON.stringify(measurements))
+      assert.ok(measurements.filter(({ width }) => width === 390).every(({ cards }) => cards === 9), JSON.stringify(measurements))
+    })
+
+    await t.test('a manually selected manga page size is retained across layouts', async () => {
+      const showManga = (theme, mobile) => evaluate(`window.showMangaRoute('${theme}', ${mobile}, true, 57)`)
+      const sizePicker = '.manga-list-controls .el-pagination__sizes .el-select'
+      const cards = '.manga-list-controls .t-manga-card'
+      await viewport(1440, 830)
+      await showManga('A', false)
+      await evaluateUntil(`Boolean(document.querySelector('${sizePicker}'))`, 'Desktop page-size picker did not load')
+      const size = Number(calls('manga').findLast(call => call.mediaId === '57').pageSize) * 2
+      await click(`${sizePicker} .el-select__wrapper`)
+      const dropdown = await evaluate(`document.querySelector('${sizePicker} input').getAttribute('aria-controls')`)
+      await evaluateUntil(`Boolean(document.querySelector('#${dropdown} .el-select-dropdown__item:nth-child(2)'))`, 'Page-size choices did not load')
+      await click(`#${dropdown} .el-select-dropdown__item:nth-child(2)`)
+      await evaluateUntil(`document.querySelectorAll('${cards}').length === ${size}`, 'Manual page size was not applied')
+
+      await viewport(390, 815)
+      await showManga('D', true)
+      await evaluateUntil(`document.querySelectorAll('.sd-mobile-main ${cards}').length === ${size}`, 'Manual page size was lost when switching layouts')
+      assert.equal(Number(calls('manga').findLast(call => call.mediaId === '57').pageSize), size)
+    })
+
+    await t.test('the responsive header switches between pagination and one batch per scroll to the bottom', async () => {
+      const desktopToggle = '.sa-topbar .manga-list-layout-toggle'
+      const mobileToggle = '.manga-list-header .manga-list-layout-toggle'
+      const cards = '.manga-infinite-list .t-manga-card'
+      const showManga = (theme, mobile) => evaluate(`window.showMangaRoute('${theme}', ${mobile}, true, ${feedLibraryId})`)
+      const mangaCalls = () => calls('manga').filter(call => Number(call.mediaId) === feedLibraryId)
+      const feedCount = () => evaluate(`document.querySelectorAll('${cards}').length`)
+      const scrollToBottom = () => evaluate(`(() => {
+        const main = document.querySelector('.manga-infinite-list').closest('main')
+        main.scrollTop = main.scrollHeight
+      })()`)
+      await viewport(900, 780)
+      for (const theme of ['B', 'D']) {
+        await showManga(theme, false)
+        const button = `.s${theme.toLowerCase()}-topbar .manga-list-layout-toggle`
+        await evaluateUntil(`document.querySelector('${button}')?.innerText.trim() === '瀑布流'`, `Theme ${theme} did not show the layout button in the desktop top bar`)
+        assert.ok(await evaluate(`Boolean(document.querySelector('${button} svg'))`))
+        assert.ok(await evaluate(`document.querySelector('${button}').getBoundingClientRect().right <= innerWidth`))
+      }
+      await viewport(1440, 900)
+      await showManga('A', false)
+      await evaluateUntil('document.querySelectorAll(".ta-grid .t-manga-card").length >= 4', 'Grid cards did not load')
+      assert.equal(await evaluate(`document.querySelector('${desktopToggle}').innerText.trim()`), '瀑布流')
+      assert.ok(await evaluate(`Boolean(document.querySelector('${desktopToggle} svg'))`))
+      assert.equal(await evaluate('document.querySelector(".manga-list-filter .manga-list-layout-toggle, .manga-list-layout-options")'), null)
+      await click(desktopToggle)
+      await evaluateUntil(`document.querySelectorAll('${cards}').length >= 3`, 'Desktop feed did not load')
+      assert.equal(await evaluate(`document.querySelector('${desktopToggle}').innerText.trim()`), '分页')
+      assert.equal(await evaluate('document.querySelector(".manga-list-controls .media-pager")'), null)
+
+      await viewport(390, 815)
+      await reloadFixture()
+      const firstRequest = mangaCalls().length
+      await showManga('A', true)
+      await eventually(async () => (await feedCount()) > 0, 'The first screen did not load after refresh')
+      const pageSize = await feedCount()
+      assert.equal(pageSize, 9)
+      await delay(180)
+      assert.deepEqual(mangaCalls().slice(firstRequest).map(call => call.page), ['1'])
+
+      feedFixture.failedPage = 2
+      try {
+        await scrollToBottom()
+        await evaluateUntil('Boolean(document.querySelector(".manga-infinite-list__status button"))', 'A failed batch did not offer retry')
+        assert.equal(await feedCount(), pageSize)
+        assert.deepEqual(mangaCalls().slice(firstRequest).map(call => call.page), ['1', '2'])
+      } finally {
+        feedFixture.failedPage = 0
+      }
+      await click('.manga-infinite-list__status button')
+      await eventually(async () => (await feedCount()) === pageSize * 2, 'Retry did not append the second screen')
+      assert.equal(await evaluate(`document.querySelector('${cards} .t-manga-card__name').textContent`), 'Volume 1')
+      assert.deepEqual(mangaCalls().slice(firstRequest).map(call => call.page), ['1', '2', '2'])
+      await scrollToBottom()
+      await eventually(async () => (await feedCount()) === feedMangaCount, 'Scrolling did not append the last batch')
+      await scrollToBottom()
+      await delay(180)
+      assert.deepEqual(mangaCalls().slice(firstRequest).map(call => call.page), ['1', '2', '2', '3'])
+      assert.ok(mangaCalls().slice(firstRequest).every(call => Number(call.pageSize) === pageSize))
+      assert.equal(await evaluate('document.querySelector(".manga-list-controls .media-pager")'), null)
+
+      for (const theme of ['B', 'D']) {
+        await showManga(theme, true)
+        await evaluateUntil(`Boolean(document.querySelector('${cards}.t-manga-card--${theme}'))`, `Feed was not restored in theme ${theme}`)
+        const button = `.s${theme.toLowerCase()}-mobile-header ${mobileToggle}`
+        assert.equal(await evaluate(`document.querySelector('${button}').innerText.trim()`), '')
+        assert.equal(await evaluate(`document.querySelector('${button}').getAttribute('aria-label')`), '切换到分页')
+        assert.ok(await evaluate(`Boolean(document.querySelector('${button} svg'))`))
+      }
+      await click(mobileToggle)
+      await evaluateUntil('Boolean(document.querySelector(".manga-list-controls .media-pager"))', 'Mobile header button did not restore the pager')
+      await click(mobileToggle)
+      await evaluateUntil(`Boolean(document.querySelector('${cards}'))`, 'Mobile header button did not switch back to the feed')
+
+      await showManga('Legacy', true)
+      const legacyToggle = '.top-nav .manga-list-layout-toggle'
+      await evaluateUntil(`document.querySelector('${legacyToggle}')?.getAttribute('aria-label') === '切换到分页'`, 'Legacy header did not restore the feed')
+      assert.equal(await evaluate(`document.querySelector('${legacyToggle}').innerText.trim()`), '')
+      await evaluateUntil('document.querySelectorAll(".manga-infinite-list .manga").length > 1', 'Legacy feed cards did not render')
+      const legacyCount = await evaluate('document.querySelectorAll(".manga-infinite-list .manga").length')
+      assert.equal(await evaluate('document.querySelector(".manga-list .media-pager")'), null)
+      await scrollToBottom()
+      await evaluateUntil(`document.querySelectorAll('.manga-infinite-list .manga').length > ${legacyCount}`, 'The legacy feed did not append a batch')
+      await click(legacyToggle)
+      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager")) && !document.querySelector(".manga-infinite-list")', 'Legacy header button did not restore the pager')
+      await click('.legacy-manga-view-list')
+      await evaluateUntil('Boolean(document.querySelector(".manga-list-box .manga-view-list"))', 'Legacy list view could not be selected')
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

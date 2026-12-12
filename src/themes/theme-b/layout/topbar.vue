@@ -1,5 +1,5 @@
 <template>
-	<header class="sb-topbar">
+	<header class="sb-topbar" :class="{ 'sb-topbar--manga-list': route.name === 't-manga-list' }">
 		<div class="sb-top-nav">
 			<span class="sb-top-item active">发现</span>
 			<span class="sb-top-item">书库</span>
@@ -12,6 +12,7 @@
 			<input ref="searchInputRef" v-model="keyword" placeholder="搜索你喜欢的漫画…" @keydown.enter="doSearch" />
 		</div>
 		<div class="sb-top-actions">
+			<MangaListLayoutToggle v-if="route.name === 't-manga-list'" class="sb-pill" />
 			<div class="sb-theme-wrap">
 				<button class="sb-pill" :title="`当前皮肤:${currentSkinLabel} · 配色:${colorThemeLabel}`" @click.stop="toggleThemeSwitch">🎨 {{ currentSkinLabel }}</button>
 				<!-- 主题切换下拉 -->
@@ -78,6 +79,7 @@ import themeList from '@/store/theme'
 import { set_theme } from '@/style/theme'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
+import MangaListLayoutToggle from '@/themes/components/manga-list-layout-toggle.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -255,6 +257,15 @@ onBeforeUnmount(() => {
 	border: 1px solid rgba(255, 255, 255, 0.8);
 	border-radius: 2rem;
 	box-shadow: 0 0.4rem 1.6rem rgba(108, 141, 255, 0.08);
+}
+
+.sb-topbar--manga-list :is(.sb-top-nav, .sb-search, .sb-search input) {
+	min-width: 0;
+}
+
+.sb-topbar--manga-list .sb-top-nav {
+	overflow-x: auto;
+	scrollbar-width: none;
 }
 
 .sb-top-nav {

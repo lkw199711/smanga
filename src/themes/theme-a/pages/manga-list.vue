@@ -3,14 +3,14 @@
     <MangaListControls
       variant="a"
       v-model:keyword="keyword"
-      :title="mediaName || '漫画列表'"
-      :total="total"
+      :title="(continuous ? feed?.mediaName : mediaName) || '漫画列表'"
+      :total="continuous ? feed?.total ?? 0 : total"
       :applied-keyword="appliedKeyword"
       :order="order"
       :batch="batch"
-      :rows="list"
-      :scope="JSON.stringify([mediaId, appliedKeyword])"
-      :loading="loading"
+      :rows="continuous ? feed?.rows ?? [] : list"
+      :scope="JSON.stringify([mediaId, appliedKeyword, continuous])"
+      :loading="continuous ? feed?.loading ?? true : loading"
       :refresh="refreshBatch"
       @search="search"
     >
@@ -57,28 +57,48 @@
         </div>
       </template>
 
-      <div ref="gridStart" aria-hidden="true" />
-      <div ref="gridRef" class="ta-grid">
-        <t-manga-card
-          v-for="m in list" v-batch-item="batch.item('manga', m)"
-          :key="m.mangaId"
-          :item="m"
-          variant="A"
-          :meta="`${m.chapterCount || 0} 章节`"
-          @click="goMangaInfo(m)"
-          @contextmenu="openThemeContextMenu($event, 'manga', m)"
-        />
-      </div>
-      <list-skeleton v-if="loading" />
-      <div v-if="list.length === 0 && !loading" class="ta-empty">暂无漫画</div>
-      <media-pager
-        v-if="!loading"
-        :page="page"
-        :page-size="pageSize"
-        :count="total"
-        :page-size-config="pageSizes"
-        @page-change="pageChange"
-      />
+      <MangaInfiniteList v-if="continuous" ref="feed" :media-id="mediaId" :order="order" :keyword="appliedKeyword">
+        <template #default="{ rows }">
+          <div class="ta-grid">
+            <t-manga-card
+              v-for="m in rows" v-batch-item="batch.item('manga', m)"
+              :key="m.mangaId"
+              :item="m"
+              variant="A"
+              :meta="`${m.chapterCount || 0} 章节`"
+              @click="goMangaInfo(m)"
+              @contextmenu="openThemeContextMenu($event, 'manga', m)"
+            />
+          </div>
+        </template>
+        <template #empty><div class="ta-empty">暂无漫画</div></template>
+      </MangaInfiniteList>
+      <template v-else>
+        <div ref="gridStart" aria-hidden="true" />
+        <div ref="gridRef" class="ta-grid">
+          <t-manga-card
+            v-for="m in list" v-batch-item="batch.item('manga', m)"
+            :key="m.mangaId"
+            :item="m"
+            variant="A"
+            :meta="`${m.chapterCount || 0} 章节`"
+            @click="goMangaInfo(m)"
+            @contextmenu="openThemeContextMenu($event, 'manga', m)"
+          />
+        </div>
+        <list-skeleton v-if="loading" />
+        <div v-if="list.length === 0 && !loading" class="ta-empty">暂无漫画</div>
+        <div ref="gridEnd" class="manga-list-pagination">
+          <media-pager
+            v-if="!loading"
+            :page="page"
+            :page-size="pageSize"
+            :count="total"
+            :page-size-config="pageSizes"
+            @page-change="pageChange"
+          />
+        </div>
+      </template>
     </MangaListControls>
   </div>
 </template>
@@ -95,6 +115,8 @@ import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
 import { openThemeContextMenu } from '@/themes/context-menu'
 import { useMangaListPagination } from '@/themes/composables/use-manga-list-pagination'
+import MangaInfiniteList from '@/themes/components/manga-infinite-list.vue'
+import { preferencesStore } from '@/store/preferences'
 
 const router = useRouter()
 const route = useRoute()
@@ -102,11 +124,14 @@ const mediaId = computed(() => Number(route.params.mediaId) || 0)
 
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const continuous = computed(() => preferencesStore.mangaListLayout === 'infinite')
+const feed = ref<InstanceType<typeof MangaInfiniteList> | null>(null)
 const gridStart = ref<HTMLElement | null>(null)
+const gridEnd = ref<HTMLElement | null>(null)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const order = computed({ get: () => userConfig.order, set: (v) => { userConfig.order = v } })
-const { page, pageSize, pageSizes, setPage, measurementReady } = useMangaListPagination(mediaId, gridRef, gridStart)
+const { page, pageSize, pageSizes, setPage, measurementReady } = useMangaListPagination(mediaId, gridRef, gridStart, gridEnd)
 const total = ref(0)
 const loading = ref(true)
 const mediaName = ref('')
@@ -149,6 +174,7 @@ let loadScheduled = false
 let loadSequence = 0
 
 function loadData() {
+  if (continuous.value) return
   if (!measurementReady.value) {
     loading.value = true
     return
@@ -167,6 +193,7 @@ function pageChange(nextPage = 1, nextPageSize = pageSize.value) {
 }
 
 async function performLoad() {
+  if (continuous.value) return
   const sequence = ++loadSequence
   loading.value = true
   list.value = []
@@ -186,7 +213,13 @@ function goMangaInfo(m: any) {
 
 const batch = useBatchSelection()
 
+watch(continuous, (enabled) => {
+  if (enabled) loadSequence++
+  else loadData()
+})
+
 function refreshBatch() {
+  if (continuous.value) return feed.value?.refresh()
   return refreshBatchPage(loadBatchPage, page.value, () => Math.ceil(total.value / pageSize.value))
 }
 

@@ -6,6 +6,7 @@
 			<span class="sa-search-kbd">Ctrl K</span>
 		</div>
 		<div class="sa-top-actions">
+			<MangaListLayoutToggle v-if="route.name === 't-manga-list'" class="sa-btn-ghost" />
 			<div class="sa-sort-wrap" ref="sortWrapRef">
 				<button class="sa-btn-ghost sa-sort-btn" @click="toggleSortDropdown">
 					<span>{{ currentSortLabel }} ▾</span>
@@ -70,6 +71,7 @@ import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import { useThemeSearchNavigation } from '@/themes/composables/use-theme-search-page'
+import MangaListLayoutToggle from '@/themes/components/manga-list-layout-toggle.vue'
 
 const router = useRouter()
 const route = useRoute()

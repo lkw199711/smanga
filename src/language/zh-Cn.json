@@ -1,5 +1,15 @@
 {
   "404": "404，您请求的文件不存在!",
+  "mangaListLayout": {
+    "switchTo": "切换到{layout}",
+    "grid": "网格",
+    "paged": "分页",
+    "infinite": "瀑布流",
+    "list": "列表",
+    "loadFailed": "加载漫画失败",
+    "retry": "重试",
+    "loadingMore": "正在加载更多漫画…"
+  },
   "sidebar": {
     "media": "媒体",
     "manage": "资源管理",

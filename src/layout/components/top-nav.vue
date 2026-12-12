@@ -2,7 +2,7 @@
 	<!-- 安卓端占位 -->
 	<android-seat />
 
-	<div class="top-nav posted">
+	<div class="top-nav posted" :class="{ 'top-nav--manga-list': route.name === 'manga-list' }">
 		<div class="menu_collapse" @click="handleSelect('switch_sidebar')">
 			<!--大屏幕-->
 			<template v-if="screenType">
@@ -36,8 +36,17 @@
 			</div>
 
 			<!-- 视图切换 -->
-			<div class="view-type" v-show="layoutLimit('view')">
-				<i :class="['iconfont', viewClass]" @click="switch_view_type" />
+			<div class="view-type" :class="{ 'view-type--manga': route.name === 'manga-list' }" v-show="layoutLimit('view')">
+				<template v-if="route.name === 'manga-list'">
+					<MangaListLayoutToggle class="legacy-manga-view-button" :icon-only="config.isMobile" />
+					<button type="button" class="legacy-manga-view-button legacy-manga-view-list"
+						:aria-label="$t('mangaListLayout.switchTo', { layout: $t(listViewLabel) })"
+						:title="$t('mangaListLayout.switchTo', { layout: $t(listViewLabel) })"
+						@click="toggleMangaListView">
+						<component :is="mangaListViewActive ? Grid : List" aria-hidden="true" />
+					</button>
+				</template>
+				<i v-else :class="['iconfont', viewClass]" @click="switch_view_type" />
 			</div>
 
 			<!-- 排序方式 -->
@@ -91,9 +100,11 @@ import theme from '@/store/theme';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme, themes } from '@/style/theme';
-import { Search } from '@element-plus/icons-vue';
+import { Grid, List, Search } from '@element-plus/icons-vue';
 import { useRoute, useRouter } from 'vue-router';
 import layoutDic from '@/store/top-layout';
+import { preferencesStore } from '@/store/preferences';
+import MangaListLayoutToggle from '@/themes/components/manga-list-layout-toggle.vue';
 import routeType from '@/type/route';
 import useSearchStore, { type SearchType } from '@/store/search';
 import androidSeat from './android-seat.vue';
@@ -105,6 +116,8 @@ const router = useRouter();
 
 const searchText = ref('');
 const searchType = ref<SearchType>('manga');
+const mangaListViewActive = computed(() => config.viewType === 'list' && preferencesStore.mangaListLayout === 'paged');
+const listViewLabel = computed(() => mangaListViewActive.value ? 'mangaListLayout.grid' : 'mangaListLayout.list');
 
 const orderType = computed(() => {
 	switch (route.name) {
@@ -221,6 +234,11 @@ function switch_view_type() {
 		config.viewType = 'block';
 	}
 }
+
+function toggleMangaListView() {
+	config.viewType = mangaListViewActive.value ? 'block' : 'list';
+	preferencesStore.setMangaListLayout('paged');
+}
 </script>
 
 <style scoped lang="less">
@@ -283,6 +301,41 @@ function switch_view_type() {
 		color: @s-primary;
 
 	}
+}
+
+.view-type--manga {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.4rem;
+	flex: none;
+}
+
+.legacy-manga-view-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 3.2rem;
+	padding-inline: 0.8rem;
+	border: 1px solid currentColor;
+	border-radius: 0.4rem;
+	background: @s-back;
+	color: @s-primary;
+	font: inherit;
+	font-size: 1.3rem;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.legacy-manga-view-list,
+.legacy-manga-view-button.manga-list-layout-toggle--icon-only {
+	width: 3.6rem;
+	padding-inline: 0;
+}
+
+.legacy-manga-view-list svg {
+	width: 1.8rem;
+	height: 1.8rem;
 }
 
 .sort {
@@ -357,6 +410,19 @@ function switch_view_type() {
 @media only screen and (max-width: 1199px) and (min-width: 768px) {}
 
 @media only screen and (max-width: 767px) {
+	.legacy-manga-view-button {
+		min-height: 3.6rem;
+	}
+
+	.top-nav--manga-list .sort-label {
+		display: none;
+	}
+
+	.top-nav--manga-list .sort-select {
+		width: 11rem;
+		margin-right: 0.6rem;
+	}
+
 	.theme {
 		margin-right: 0.8rem;
 	}

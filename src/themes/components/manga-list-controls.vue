@@ -16,6 +16,12 @@
               >☰</button>
               <h1 :title="title">{{ title }}</h1>
               <span v-if="total > 0" class="manga-list-count" :title="`共 ${total} 部漫画`">{{ total }}</span>
+              <MangaListLayoutToggle
+                v-if="mobile"
+                class="manga-list-action"
+                icon-only
+                :disabled="batch.active.value || filterOpen"
+              />
               <button
                 ref="filterButton"
                 type="button"
@@ -97,6 +103,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId } fr
 import { mobileHeaderActionsKey, mobileHeaderMenuKey } from '@/themes/composables/use-mobile-header-actions'
 import type { BatchRow, BatchSelection } from '@/themes/composables/use-batch-selection'
 import BatchToolbar from './batch-toolbar.vue'
+import MangaListLayoutToggle from './manga-list-layout-toggle.vue'
 
 const props = defineProps<{
   variant: 'a' | 'b' | 'd'
@@ -385,6 +392,11 @@ function clearKeyword() {
   border-radius: 1.4rem 1.4rem 0 0;
 }
 
+.manga-list-pagination {
+  display: flow-root;
+  min-height: calc(8rem + max(32px, 3.6rem));
+}
+.manga-list-controls--mobile .manga-list-pagination { min-height: 4.8rem; }
 .manga-list-controls.manga-list-controls--mobile .media-pager { margin-top: 1.2rem; }
 .manga-list-controls--mobile .batch-toolbar-panel { gap: 0.5rem; }
 .manga-list-controls--mobile .batch-toolbar-panel .manga-list-action { padding-inline: 0.5rem; }
@@ -395,6 +407,18 @@ function clearKeyword() {
 
 @supports selector(:has(*)) {
   .manga-list-controls--mobile .manga-list-panel { min-height: 0; }
+
+  :is(.style-a-mobile, .style-b-mobile, .style-d-mobile):has(.manga-list-pagination)
+    > :is(.sa-mobile-main, .sb-mobile-main, .sd-mobile-main) {
+    padding-bottom: 0;
+  }
+
+  :is(.style-a-mobile, .style-b-mobile, .style-d-mobile):has(.manga-list-pagination)
+    > :is(.sa-mobile-nav-bar, .sb-mobile-nav-bar, .sd-mobile-nav-bar) {
+    position: relative;
+    flex: none;
+    padding-bottom: max(0.8rem, env(safe-area-inset-bottom, 0px));
+  }
 
   /* Keep the navigation height available to automatic pagination while the panel is open. */
   :is(.style-a-mobile, .style-b-mobile, .style-d-mobile):has(.manga-list-panel--open)

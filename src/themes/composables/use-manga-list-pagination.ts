@@ -1,5 +1,4 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
-import { config } from '@/store'
 import { themeListKeys } from '@/themes/stores/list-state'
 import { useAutoPageSize, type AutoPageSizeMeasurement } from './use-auto-page-size'
 import { useThemeListPagination } from './use-list-state'
@@ -12,14 +11,15 @@ export function useMangaListPagination(
   mediaId: Ref<number>,
   grid: Ref<HTMLElement | null>,
   gridStart: Ref<HTMLElement | null>,
+  gridEnd: Ref<HTMLElement | null>,
 ) {
   const measurement = shallowRef<AutoPageSizeMeasurement>()
   const { autoPageSize, measurementReady } = useAutoPageSize(grid, {
     kind: 'manga',
     layoutHeader: gridStart,
+    layoutFooter: gridEnd,
     mangaDetailsHeight: 6.4,
     preferMeasuredRowHeight: true,
-    bottomReserve: () => config.isMobile ? 36 : undefined,
     useLayoutViewport: true,
     onMeasure: (result) => { measurement.value = result },
   })

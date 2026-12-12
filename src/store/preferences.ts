@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import pinia from '@/store/pinia'
 import {
 	STORAGE_KEYS,
+	localStorageCache,
 	readLocalPreference,
 	toStoredNumber,
 	writeLocalPreference,
@@ -9,6 +10,7 @@ import {
 
 export type ShellTheme = 'A' | 'B' | 'D' | 'Legacy'
 export type ThemeDColor = 'blue' | 'pink' | 'green' | 'purple' | 'red' | 'cyan' | 'orange' | 'grey' | 'dark'
+export type MangaListLayout = 'paged' | 'infinite'
 
 const shellThemes = new Set<ShellTheme>(['A', 'B', 'D', 'Legacy'])
 const themeDColors = new Set<ThemeDColor>(['blue', 'pink', 'green', 'purple', 'red', 'cyan', 'orange', 'grey', 'dark'])
@@ -23,12 +25,17 @@ function readThemeDColor(): ThemeDColor {
 	return themeDColors.has(value as ThemeDColor) ? value as ThemeDColor : 'blue'
 }
 
+function readMangaListLayout(): MangaListLayout {
+	return localStorageCache.get(STORAGE_KEYS.mangaListLayout) === 'infinite' ? 'infinite' : 'paged'
+}
+
 export const usePreferencesStore = defineStore('preferences', {
 	state: () => ({
 		shellTheme: readShellTheme(),
 		colorTheme: readLocalPreference(STORAGE_KEYS.colorTheme, 'light'),
 		softBackground: readLocalPreference(STORAGE_KEYS.softBackground, 'false') === 'true',
 		themeDColor: readThemeDColor(),
+		mangaListLayout: readMangaListLayout(),
 		mangaPageSize: toStoredNumber(readLocalPreference(STORAGE_KEYS.mangaPageSize)),
 		chapterPageSize: toStoredNumber(readLocalPreference(STORAGE_KEYS.chapterPageSize)),
 		language: readLocalPreference(STORAGE_KEYS.language, 'zhCn'),
@@ -53,6 +60,11 @@ export const usePreferencesStore = defineStore('preferences', {
 		setThemeDColor(theme: ThemeDColor) {
 			this.themeDColor = themeDColors.has(theme) ? theme : 'blue'
 			writeLocalPreference(STORAGE_KEYS.themeDColor, this.themeDColor)
+		},
+
+		setMangaListLayout(layout: MangaListLayout) {
+			this.mangaListLayout = layout
+			localStorageCache.set(STORAGE_KEYS.mangaListLayout, layout)
 		},
 
 		setPageSizes(manga: number, chapter: number) {
