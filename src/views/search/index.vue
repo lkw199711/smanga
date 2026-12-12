@@ -6,13 +6,9 @@
         v-model="searchStore.searchText"
         clearable
         @clear="clear"
-        @keyup.enter="
-          () => {
-            page_change();
-          }
-        ">
+        @keyup.enter="submitSearch">
         <template #append>
-          <el-select v-model="searchStore.searchType" @change="page_change(1)" placeholder="Select" class="search-select">
+          <el-select v-model="searchStore.searchType" placeholder="Select" class="search-select">
             <el-option :label="$t('search.manga')" value="manga" />
             <el-option :label="$t('search.chapter')" value="chapter" />
           </el-select>
@@ -20,22 +16,14 @@
         <template #prepend>
           <el-button
             :icon="Search"
-            @click="
-              () => {
-                page_change();
-              }
-            " />
+            @click="submitSearch" />
         </template>
       </el-input>
       <el-button
         class="search-btn"
         type="primary"
         v-if="config.screenType !== 'small'"
-        @click="
-          () => {
-            page_change();
-          }
-        ">
+        @click="submitSearch">
         全局搜索
       </el-button>
     </div>
@@ -55,14 +43,14 @@
       </template>
       <template v-else>
         <div class="manga-list" v-if="searchStore.searchType === 'manga'">
-          <div class="touch-dom">
+          <div ref="mangaTouchSurface" class="touch-dom">
             <div :class="['manga-list-box', {block: config.viewType === 'list'}]">
               <manga v-for="item in list" v-batch-item="batch.item('manga', item)" :key="item.mangaId" :viewType="config.viewType" :mangaInfo="item" @contextmenu.prevent="context_menu(item)" />
             </div>
           </div>
 
           <!-- 分页组件 -->
-          <media-pager ref="pager" :page="page" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
+          <media-pager ref="pager" :page="page" :page-size="batchPageSize" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
         </div>
 
         <div class="chapter-list" v-if="searchStore.searchType === 'chapter'">
@@ -78,7 +66,7 @@
           </div>
 
           <!-- 分页组件 -->
-          <media-pager ref="pager" :page="page" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
+          <media-pager ref="pager" :page="page" :page-size="batchPageSize" :count="count" :page-size-config="pageSizes" @page-change="page_change" />
         </div>
 
         <chapter-right-sidebar
@@ -112,15 +100,15 @@ export default {name: 'search'};
 <script lang="ts" setup name="search">
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import {watch, onMounted, ref, onActivated} from 'vue';
+import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue';
 import {Search} from '@element-plus/icons-vue';
-import store, {config, userConfig} from '@/store';
+import {ElMessage} from 'element-plus';
+import {config, userConfig} from '@/store';
 import searchApi from '@/api/search';
-import router from '@/router';
+import {useRouter} from 'vue-router';
 import manga from '@/components/manga.vue';
 import chapter from '@/components/chapter.vue';
 import mediaPager from '@/components/media-pager.vue';
-import {screenType} from '@/type/store';
 import {mangaPageSize, chapterPageSize} from '@/store/page-size';
 import listSkeleton from '@/components/list-skeleton.vue';
 import queue from '@/store/quque';
@@ -131,28 +119,27 @@ import {chapterType} from '@/type/chapter';
 import chapterRightSidebar from '../chapter-list/right-sidebar.vue';
 import mangaRightSidebar from '../manga-list/right-sidebar.vue';
 const browse = useBrowseStore();
+const router = useRouter();
 const searchStore = useSearchStore();
 
-let loading = ref(false);
+const loading = ref(false);
 const batchKeyword = ref('');
-const batchPageSize = ref(10);
-
-let pageSizes: number[] = [];
-let defaultPageSize = 10;
-
-get_page_size_array();
-
-function get_page_size_array() {
-  // 获取默认的页面容量
-  const screen: screenType = config.screenType;
-
-  const pageSizesConfig = searchStore.searchType === 'manga' ? mangaPageSize : chapterPageSize;
-
-  pageSizes = pageSizesConfig[screen];
-  defaultPageSize = pageSizesConfig[screen][0];
-}
-let page = ref(1);
-let count = ref(0);
+const mangaTouchSurface = ref<HTMLDivElement | null>(null);
+const pageSizes = computed(() =>
+  (searchStore.searchType === 'manga' ? mangaPageSize : chapterPageSize)[config.screenType]
+);
+const defaultPageSize = computed(() => pageSizes.value[0]);
+const savedPosition = computed(() => {
+  const type = searchStore.searchType;
+  const previous = searchStore.lastQuery[type];
+  return previous.text === searchStore.searchText.trim() && previous.orderBy === browse.orderBy
+    ? searchStore.positions[type]
+    : undefined;
+});
+const page = ref(savedPosition.value?.page || 1);
+const batchPageSize = ref(savedPosition.value?.pageSize || defaultPageSize.value);
+const count = ref(0);
+let loadSequence = 0;
 type listType =
   & mangaType
   & chapterType
@@ -165,103 +152,113 @@ let chapterInfo = ref({});
 let mangaRightSidebarVisible = ref(false);
 let chapterRightSidebarVisible = ref(false);
 
-// 切换排序规则时 重新加载列表
 watch(
-  () => userConfig.order,
+  [() => searchStore.searchType, () => userConfig.order, () => searchStore.submission],
   () => {
-    page_change(1);
+    searchStore.resetSearch(searchStore.searchType);
+    if (searchStore.searchText.trim()) void page_change(1, defaultPageSize.value);
+    else clear();
   }
 );
 onMounted(() => {
-  touch_page_change();
-  // 加载store中的搜索关键词
-  if (searchStore.searchText) {
-    page_change();
-  }
+  if (searchStore.searchText.trim()) void page_change(page.value, batchPageSize.value);
 });
+onBeforeUnmount(() => { loadSequence++; });
 
-/**
- * 清空方法
- */
+watch(mangaTouchSurface, (surface, _previous, onCleanup) => {
+  if (!surface) return;
+  const listeners = new AbortController();
+  onCleanup(() => listeners.abort());
+
+  let startX: number | undefined;
+  let startY = 0;
+  const resetSwipe = () => {
+    startX = undefined;
+    surface.style.left = '0';
+  };
+
+  surface.addEventListener('touchstart', event => {
+    resetSwipe();
+    if (event.touches.length !== 1 || config.viewType === 'list' || !batchKeyword.value ||
+      searchStore.searchText.trim() !== batchKeyword.value) return;
+    startX = event.touches[0].pageX;
+    startY = event.touches[0].pageY;
+  }, { signal: listeners.signal });
+  surface.addEventListener('touchmove', event => {
+    if (startX === undefined || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const offset = touch.pageX - startX;
+    if (Math.abs(offset) <= Math.abs(touch.pageY - startY)) return;
+    surface.style.left = offset + 'px';
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false, signal: listeners.signal });
+  surface.addEventListener('touchend', event => {
+    const touch = event.changedTouches[0];
+    const offset = startX === undefined || !touch ? 0 : touch.pageX - startX;
+    resetSwipe();
+    if (!touch || Math.abs(offset) < 100 || Math.abs(offset) <= Math.abs(touch.pageY - startY)) return;
+    const nextPage = page.value + (offset < 0 ? 1 : -1);
+    if (nextPage >= 1 && nextPage <= Math.ceil(count.value / batchPageSize.value)) void page_change(nextPage);
+  }, { signal: listeners.signal });
+  surface.addEventListener('touchcancel', resetSwipe, { signal: listeners.signal });
+}, { flush: 'post' });
+
 function clear() {
+  loadSequence++;
+  searchStore.resetSearch(searchStore.searchType);
+  page.value = 1;
+  batchPageSize.value = defaultPageSize.value;
+  count.value = 0;
+  loading.value = false;
   batchKeyword.value = '';
   list.value = [];
 }
 
-function touch_page_change() {
-  const listDom = document.querySelector('.touch-dom');
-  if (listDom === null) return;
-
-  // 获取手指初始坐标和盒子的原来位置
-  var startX = 0;
-  // 获取盒子原来的位置
-  var x = 0;
-  var moveX = 0;
-
-  listDom.addEventListener('touchstart', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 得到初始的手指坐标
-    startX = e.targetTouches[0].pageX;
-    // 获取盒子坐标
-    x = this.offsetLeft;
-  });
-
-  listDom.addEventListener('touchmove', function (this: HTMLDivElement, e: any) {
-    if (config.viewType === 'list') return;
-    // 手指的移动距离= 手指移动之后的坐标 - 手指初始的坐标
-    moveX = e.targetTouches[0].pageX - startX;
-    // 移动盒子，盒子原来的位置+手指移动的距离
-    this.style.left = x + moveX + 'px';
-    // 阻止屏幕滚动行为
-    e.preventDefault();
-  });
-
-  listDom.addEventListener('touchend', function (this: HTMLDivElement, e) {
-    if (config.viewType === 'list') return;
-    this.style.left = '0';
-
-    // 向左滑动,向右翻页
-    if (moveX < -100 && page.value < count.value) {
-      page_change(page.value + 1);
-    }
-
-    // 向右滑动,向左翻页
-    if (moveX > 100 && page.value > 1) {
-      page_change(page.value - 1);
-    }
-
-    moveX = 0;
-  });
+function submitSearch() {
+  if (!searchStore.searchText.trim()) {
+    clear();
+    ElMessage.warning('请输入搜索关键词！');
+    return;
+  }
+  searchStore.resetSearch(searchStore.searchType);
+  void page_change(1, batchPageSize.value);
 }
 
-/**
- * 跳页
- * @param page
- * @param pageSize
- */
-async function page_change(pageParams = 1, pageSize: number = defaultPageSize) {
-  batchKeyword.value = searchStore.searchText;
-  batchPageSize.value = pageSize;
-  // 获取页码
-  page.value = pageParams;
-  // 加载骨架屏
-  loading.value = true;
-  // 取消封面加载任务
-  queue.clear();
-  // 清空数据 避免缓存
-  list.value = [];
-
-  if (!searchStore.searchText) {
-    ElMessage.warning('请输入搜索关键词！');
-    return false;
+async function page_change(pageParams = 1, pageSize = batchPageSize.value) {
+  const text = searchStore.searchText.trim();
+  if (!text) {
+    clear();
+    return;
   }
-
-  const res: any = await searchApi.get(searchStore.searchText, searchStore.searchType, page.value, pageSize, browse.orderBy);
-  list.value = res.list;
-  count.value = res.count;
-
-  // 结束加载
-  loading.value = false;
+  const sequence = ++loadSequence;
+  const type = searchStore.searchType;
+  const order = browse.orderBy;
+  batchKeyword.value = text;
+  batchPageSize.value = pageSize;
+  page.value = pageParams;
+  searchStore.lastQuery[type] = { text, orderBy: order };
+  searchStore.positions[type] = { page: pageParams, pageSize };
+  loading.value = true;
+  queue.clear();
+  list.value = [];
+  try {
+    let res = await searchApi.get(text, type, pageParams, pageSize, order);
+    if (sequence !== loadSequence) return;
+    const lastPage = Math.max(1, Math.ceil(res.count / pageSize));
+    if (pageParams > lastPage) {
+      pageParams = lastPage;
+      if (res.count) res = await searchApi.get(text, type, pageParams, pageSize, order);
+      if (sequence !== loadSequence) return;
+    }
+    page.value = pageParams;
+    searchStore.positions[type] = { page: pageParams, pageSize };
+    list.value = res.list;
+    count.value = res.count;
+  } catch {
+    if (sequence === loadSequence) count.value = 0;
+  } finally {
+    if (sequence === loadSequence) loading.value = false;
+  }
 }
 
 /**

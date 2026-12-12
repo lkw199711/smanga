@@ -92,19 +92,19 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme, themes } from '@/style/theme';
 import { Search } from '@element-plus/icons-vue';
-import { useRoute } from 'vue-router';
-import router from '@/router';
+import { useRoute, useRouter } from 'vue-router';
 import layoutDic from '@/store/top-layout';
 import routeType from '@/type/route';
-import useSearchStore from '@/store/search';
+import useSearchStore, { type SearchType } from '@/store/search';
 import androidSeat from './android-seat.vue';
 import userApi from '@/api/account';
 const searchStore = useSearchStore();
 const { locale } = useI18n();
 const route = useRoute();
+const router = useRouter();
 
 const searchText = ref('');
-const searchType = ref('manga');
+const searchType = ref<SearchType>('manga');
 
 const orderType = computed(() => {
 	switch (route.name) {
@@ -165,12 +165,12 @@ const layoutLimit = computed(() => (key: string) => {
  * 去往搜索界面
  */
 function go_search() {
-	if (!searchText.value) {
+	const text = searchText.value.trim();
+	if (!text) {
 		return false;
 	}
 
-	searchStore.searchText = searchText.value;
-	searchStore.searchType = searchType.value;
+	searchStore.submitSearch(text, searchType.value);
 	router.push({
 		name: 'search'
 	});

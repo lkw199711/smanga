@@ -11,13 +11,13 @@
       ]"
     />
 
-    <div class="ta-search-bar">
+    <div ref="searchBar" class="ta-search-bar">
       <input
         v-model="keyword"
         class="ta-input"
         :placeholder="tab === 'manga' ? '输入关键字搜索漫画...' : '输入关键字搜索章节...'"
-        @keydown.enter="page_change(1)" />
-      <button class="ta-btn-primary" @click="page_change(1)">搜索</button>
+        @keydown.enter="submitSearch" />
+      <button class="ta-btn-primary" @click="submitSearch">搜索</button>
     </div>
 
     <BatchToolbar :batch="batch" :kind="tab" :rows="list" :scope="batchKeyword" :disabled="loading" :refresh="refreshBatch" />
@@ -48,144 +48,19 @@
 
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
-import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import searchApi from '@/api/search'
-import { userConfig } from '@/store'
 import MediaPager from '@/components/media-pager.vue'
-import listSkeleton from '@/components/list-skeleton.vue'
-import TCover from '@/themes/components/media-cover.vue'
+import ListSkeleton from '@/components/list-skeleton.vue'
 import TMangaCard from '@/themes/components/manga-card.vue'
 import TChapterItem from '@/themes/components/chapter-item.vue'
 import TTabsSwitcher from '@/themes/components/tabs-switcher.vue'
 import { openThemeContextMenu } from '@/themes/context-menu'
-import { useAutoPageSize, useGoRead, usePageSize } from '@/themes/composables'
+import { useThemeSearchPage } from '@/themes/composables/use-theme-search-page'
 
-const router = useRouter()
-const route = useRoute()
-const { goRead } = useGoRead({ withPageJump: true })
-
-const tab = ref<'manga' | 'chapter'>('manga')
-const keyword = ref('')
-const batchKeyword = ref('')
-const list = ref<any[]>([])
-const page = ref(1)
-const count = ref(0)
-const loading = ref(false)
-const searched = ref(false)
-const listRef = ref<HTMLElement | null>(null)
-const activePageSize = ref(0)
-
-const orderBy = computed(() => (tab.value === 'manga' ? userConfig.order : userConfig.chapterOrder))
-const pageSizeKind = computed(() => tab.value === 'manga' ? 'manga' : 'chapter')
-const { autoPageSize, measurementReady } = useAutoPageSize(listRef, { kind: pageSizeKind })
-const { pageSizes, defaultPageSize } = usePageSize(pageSizeKind, autoPageSize)
-let pendingSearch = false
-let searchSequence = 0
-let followsAutomaticPageSize = true
-
-async function page_change(pageParams = 1, pageSize = defaultPageSize.value) {
-  const q = keyword.value.trim()
-  batchKeyword.value = q
-  if (!q) return
-
-  searched.value = true
-  if (!measurementReady.value) {
-    pendingSearch = true
-    loading.value = true
-    return
-  }
-  pendingSearch = false
-  followsAutomaticPageSize = pageSize === defaultPageSize.value
-  const sequence = ++searchSequence
-  page.value = pageParams
-  activePageSize.value = pageSize
-  loading.value = true
-  list.value = []
-  try {
-    const res = await searchApi.get(q, tab.value, pageParams, pageSize, orderBy.value)
-    if (sequence !== searchSequence) return
-    list.value = res?.list || []
-    count.value = Number(res?.count || 0)
-    await router.replace({ name: route.name as any, query: { ...route.query, q } })
-  } catch {
-    if (sequence !== searchSequence) return
-    list.value = []
-    count.value = 0
-  } finally {
-    if (sequence === searchSequence) loading.value = false
-  }
-}
-
-function go_manga(item: any) {
-  if (!item?.mangaId) return
-  router.push(`/t/manga/${item.mangaId}`)
-}
-
-function go_read(item: any) {
-  return goRead(item)
-}
-
-watch(
-  () => route.query.q,
-  (v) => {
-    keyword.value = (v as string) || ''
-    if (keyword.value.trim()) page_change(1)
-    else {
-      batchKeyword.value = ''
-      list.value = []
-      count.value = 0
-      searched.value = false
-    }
-  }
-)
-
-watch(
-  () => tab.value,
-  () => {
-    if (keyword.value.trim()) page_change(1)
-    else {
-      list.value = []
-      count.value = 0
-      searched.value = false
-    }
-  }
-)
-
-watch([pageSizes, measurementReady], ([sizes, ready]) => {
-  if (!ready) return
-  if (pendingSearch) {
-    void page_change(1, sizes[0] || defaultPageSize.value)
-    return
-  }
-  const value = sizes[0]
-  if (!followsAutomaticPageSize || !searched.value || value < 1 || value === activePageSize.value) return
-  const firstItemIndex = (page.value - 1) * Math.max(1, activePageSize.value)
-  void page_change(Math.floor(firstItemIndex / value) + 1, value)
-}, { flush: 'post' })
-
-watch(
-  () => orderBy.value,
-  () => {
-    if (keyword.value.trim()) page_change(1)
-  }
-)
-
-onMounted(() => {
-  if (route.query.q) keyword.value = String(route.query.q)
-  if (keyword.value.trim()) page_change(1)
-})
-
-const batch = useBatchSelection()
-
-function refreshBatch() {
-  return refreshBatchPage(
-    (p) => page_change(p, activePageSize.value || defaultPageSize.value),
-    page.value,
-    () => Math.ceil(count.value / (activePageSize.value || defaultPageSize.value)),
-  )
-}
+const {
+  tab, keyword, batchKeyword, list, page, count, loading, searched, listRef, searchBar,
+  activePageSize, pageSizes, defaultPageSize, batch, submitSearch, page_change,
+  refreshBatch, go_manga, go_read,
+} = useThemeSearchPage()
 </script>
 
 <style scoped>

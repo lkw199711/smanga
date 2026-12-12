@@ -13,6 +13,10 @@ import type { PageSizeKind } from './use-page-size'
 
 export interface AutoPageSizeOptions {
 	kind?: MaybeRefOrGetter<PageSizeKind>
+	/** Header used to anchor the measurement before the list renders. */
+	layoutHeader?: Ref<HTMLElement | null>
+	/** Estimate row sizes independently of the currently loaded results. */
+	useItemEstimate?: boolean
 	/** Space kept for the pager below the list, in CSS pixels. */
 	bottomReserve?: MaybeRefOrGetter<number>
 	/** Expected row height used before real list data exists. */
@@ -168,7 +172,7 @@ export function useAutoPageSize(
 			return
 		}
 
-		const children = Array.from(element.children).filter(
+		const children = options.useItemEstimate ? [] : Array.from(element.children).filter(
 			(child): child is HTMLElement =>
 				child instanceof HTMLElement && getComputedStyle(child).display !== 'none',
 		)
@@ -196,10 +200,11 @@ export function useAutoPageSize(
 		const renderedWidth = rects.length
 			? Math.max(1, Math.min(...rects.map(rect => rect.width)))
 			: estimatedWidth
+		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const configuredItemHeight = Number(toValue(options.estimatedItemHeight))
 		const fallbackItemHeight = Number.isFinite(configuredItemHeight) && configuredItemHeight > 0
 			? configuredItemHeight
-			: 96
+			: options.useItemEstimate ? 9.6 * rootFontSize : 96
 		const safeHeight = kind === 'manga'
 			? Math.max(renderedHeight, renderedWidth * 4 / 3 + 82)
 			: Math.max(renderedHeight, fallbackItemHeight)
@@ -207,12 +212,13 @@ export function useAutoPageSize(
 
 		const scrollPort = findScrollPort(element)
 		const viewportBottom = window.visualViewport?.height || window.innerHeight
-		const elementTop = element.getBoundingClientRect().top
+		const header = options.layoutHeader?.value
+		const contentTop = header?.getBoundingClientRect().bottom ?? element.getBoundingClientRect().top
+		const scrollOffset = header ? scrollPort?.scrollTop ?? window.scrollY : 0
 		const scrollPortRect = scrollPort?.getBoundingClientRect()
-		const layoutTop = Math.max(elementTop, scrollPortRect?.top || 0)
+		const layoutTop = Math.max(contentTop + scrollOffset, scrollPortRect?.top || 0)
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
-		const rootFontSize = finitePixel(getComputedStyle(document.documentElement).fontSize) || 10
 		const configuredReserve = Number(toValue(options.bottomReserve))
 		const bottomReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
 			? configuredReserve
@@ -231,7 +237,7 @@ export function useAutoPageSize(
 		// 容器高度会随“本页实际渲染条数”变化。容量在 N / N-1 之间来回抖动时
 		// 会触发无限重载（收藏页章节 Tab 实测为 3/4 循环）；相差 1 不改变可见
 		// 行数，保持原容量即可。
-		if (autoPageSize.value > 0 && Math.abs(nextSize - autoPageSize.value) <= 1) {
+		if (!options.useItemEstimate && autoPageSize.value > 0 && Math.abs(nextSize - autoPageSize.value) <= 1) {
 			measurementReady.value = true
 			return
 		}
@@ -254,12 +260,14 @@ export function useAutoPageSize(
 		if (typeof ResizeObserver !== 'undefined') {
 			resizeObserver = new ResizeObserver(() => scheduleMeasure(120))
 			resizeObserver.observe(element)
+			const header = options.layoutHeader?.value
+			if (header) resizeObserver.observe(header)
 			if (observedScrollPort && observedScrollPort !== element) {
 				resizeObserver.observe(observedScrollPort)
 			}
 		}
 
-		if (typeof MutationObserver !== 'undefined') {
+		if (!options.useItemEstimate && typeof MutationObserver !== 'undefined') {
 			mutationObserver = new MutationObserver(() => scheduleMeasure(0))
 			mutationObserver.observe(element, { childList: true, subtree: true })
 		}
@@ -270,7 +278,7 @@ export function useAutoPageSize(
 		scheduleMeasure(120)
 	}
 
-	watch(container, () => nextTick(connectObservers), { flush: 'post' })
+	watch([container, () => options.layoutHeader?.value], () => nextTick(connectObservers), { flush: 'post' })
 	watch(
 		() => [
 			currentKind(options.kind),

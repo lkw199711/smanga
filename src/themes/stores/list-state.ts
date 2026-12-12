@@ -5,6 +5,18 @@ export interface ThemeListPosition {
 	pageSize: number
 }
 
+export interface ThemeSearchState extends ThemeListPosition {
+	keyword: string
+	tab: 'manga' | 'chapter'
+	orderBy: string
+	followsAutomaticPageSize: boolean
+	searched: boolean
+}
+
+function emptySearch(): ThemeSearchState {
+	return { keyword: '', tab: 'manga', orderBy: '', page: 1, pageSize: 0, followsAutomaticPageSize: true, searched: false }
+}
+
 function positiveInteger(value: unknown, fallback: number) {
 	const number = Number(value)
 	return Number.isFinite(number) && number >= 1 ? Math.floor(number) : fallback
@@ -38,9 +50,16 @@ export const themeListKeys = {
 export const useThemeListStateStore = defineStore('theme-list-state', {
 	state: () => ({
 		positions: {} as Record<string, ThemeListPosition>,
+		search: emptySearch(),
 	}),
 
 	actions: {
+		saveSearch(search: ThemeSearchState) {
+			this.search = search
+		},
+		resetSearch() {
+			this.search = emptySearch()
+		},
 		ensure(key: string, defaultPageSize: number): ThemeListPosition {
 			const normalizedKey = contextPart(key)
 			const fallbackPageSize = positiveInteger(defaultPageSize, 10)
@@ -77,6 +96,7 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 
 		clear() {
 			this.positions = {}
+			this.resetSearch()
 		},
 	},
 })
