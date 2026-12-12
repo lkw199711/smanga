@@ -1,12 +1,12 @@
-import { createApp, h, ref, nextTick, type Component } from 'vue'
-import { createRouter, createMemoryHistory } from 'vue-router'
+import { computed, createApp, h, ref, nextTick, type Component } from 'vue'
+import { createRouter, createMemoryHistory, RouterView, useRoute } from 'vue-router'
 import pinia from '@/store/pinia'
-import { userConfig } from '@/store'
+import { config, userConfig } from '@/store'
+import { preferencesStore, type ShellTheme } from '@/store/preferences'
 import useBrowseStore from '@/store/browse'
 import useCollectStore from '@/views/collect/collect-store'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
-import TagList from '@/themes/pages/tag-list.vue'
 import CollectA from '@/themes/theme-a/pages/collect.vue'
 import CollectB from '@/themes/theme-b/pages/collect.vue'
 import CollectD from '@/themes/theme-d/pages/collect.vue'
@@ -14,6 +14,8 @@ import LegacyCollect from '@/views/collect/index.vue'
 import LegacyTagList from '@/views/tag-list/index.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
+import { resolveLayout } from '@/themes/resolver'
+import ThemeBridge from '@/themes/bridge.vue'
 
 const fixtureManga = { mangaId: 1, mangaName: 'Shared manga', mangaCover: 'manga.webp', updateTime: '2025-01-01' }
 const fixtureChapter = { chapterId: 1, chapterName: 'Shared chapter', chapterCover: 'chapter.webp', updateTime: '2025-02-01' }
@@ -23,14 +25,41 @@ const Library = {
     h(ChapterItem, { item: { ...fixtureChapter, updateTime: new Date(fixtureChapter.updateTime).toLocaleString() } }),
   ]),
 }
+const MangaDetail = {
+  setup() {
+    const route = useRoute()
+    return () => h('div', {
+      class: 'test-manga-detail',
+      'data-manga-id': route.params.mangaId ?? route.query.mangaId,
+    }, 'Manga detail')
+  },
+}
 const pages: Record<string, Component> = {
-  tags: TagList, a: CollectA, b: CollectB, d: CollectD, library: Library,
-  legacy: LegacyCollect, legacyTags: LegacyTagList,
+  a: CollectA, b: CollectB, d: CollectD, library: Library,
+  legacy: LegacyCollect,
+  route: RouterView,
 }
 const current = ref('library')
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: [{ path: '/', name: 'fixture', component: Library }],
+  routes: [
+    { path: '/', name: 'fixture', component: Library },
+    { path: '/tag-list', name: 'tag-list', component: LegacyTagList },
+    { path: '/manga-info', name: 'manga-info', component: MangaDetail },
+    {
+      path: '/t',
+      component: {
+        setup() {
+          const layout = computed(() => resolveLayout(preferencesStore.shellTheme))
+          return () => h(layout.value)
+        },
+      },
+      children: [
+        { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' } },
+        { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
+      ],
+    },
+  ],
 })
 const app = createApp(() => h(pages[current.value], { key: current.value }))
 app.use(pinia).use(i18n).use(router)
@@ -55,5 +84,15 @@ Object.assign(window, {
   },
   reverseChapterOrder() {
     userConfig.chapterOrder = 'nameDesc'
+  },
+  async showTagRoute(theme: ShellTheme, mobile: boolean) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    userConfig.openNewTab = false
+    await router.push(theme === 'Legacy' ? '/tag-list' : '/t/tags')
+    current.value = 'route'
+  },
+  backFromDetail() {
+    router.back()
   },
 })

@@ -3,7 +3,7 @@
         <div class="top">
             <el-check-tag v-for="tagItem in tagList" class="check-tag" :color="tagItem.tagColor"
                 :checked="tagItem.checked" :key="tagItem.tagId" :style="tagStyle(tagItem.checked, tagItem.tagColor)"
-                @change="(status: boolean) => { onChange(tagItem, status) }" effect="dark" size="large">
+                @change="(status: boolean) => onChange(tagItem.tagId, status)" effect="dark" size="large">
                 {{ tagItem.tagName }}
             </el-check-tag>
         </div>
@@ -36,36 +36,39 @@
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import { onMounted, ref, computed, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { config, userConfig } from '@/store';
-import tagApi, { tagItemType } from '@/api/tag';
+import tagApi, { type TagListItem } from '@/api/tag';
 import mangaApi from '@/api/manga';
 import manga from '@/components/manga.vue';
 import mediaPager from '@/components/media-pager.vue';
 import { mangaType } from '@/type/manga';
 import useBrowseStore from '@/store/browse';
+import useTagListStore from './tag-store';
 import rightSidebar from '@/views/manga-list/right-sidebar.vue';
 const browse = useBrowseStore();
+const tagState = useTagListStore();
+const { page, selectedTagIds } = storeToRefs(tagState);
 
 let mangaInfo = ref<mangaType>();
 let rightSidebarVisible = ref(false);
 
-const page = ref(1);
-const activePageSize = ref(browse.mangaListPageSize);
+const activePageSize = computed(() => tagState.pageSize || browse.mangaListPageSize);
 const loading = ref(false);
 let loadSequence = 0;
+let active = true;
+let tagsReady = false;
 // 漫画列表
 let mangaList = ref<mangaType[]>([]);
 const count = ref(0);
 // 标签列表
-const tagList = ref<tagItemType[]>([]);
-// 标签id拼接
-const tagIds = computed<string>(() => {
-    const str = tagList.value
-        .filter(i => i.checked)
-        .map(i => i.tagId).join(',');
-    return str;
-});
+const tags = ref<TagListItem[]>([]);
+const tagList = computed(() => tags.value.map(tag => ({
+    ...tag,
+    checked: selectedTagIds.value.includes(tag.tagId),
+})));
+const tagIds = computed(() => selectedTagIds.value.join(','));
 
 /**
  * @description: 根据标签是否被选择,改变其样式
@@ -96,22 +99,40 @@ function context_menu(mangaItem: mangaType) {
 watch(
     () => userConfig.order,
     () => {
-        page_change(1, activePageSize.value);
+        if (tagsReady) void page_change(1);
     }
 );
 
-async function onChange(tagItem: tagItemType, status: boolean) {
-    tagItem.checked = status;
-    await page_change(1, activePageSize.value);
+function onChange(tagId: number, checked: boolean) {
+    if (selectedTagIds.value.includes(tagId) === checked) return;
+    selectedTagIds.value = checked
+        ? [...selectedTagIds.value, tagId]
+        : selectedTagIds.value.filter(id => id !== tagId);
+    void page_change(1);
 }
 
-onMounted(() => {
-    tagApi.get_nopage().then((list: tagItemType[]) => {
-        tagList.value = list;
-    }).catch(() => {
-        tagList.value = [];
-    });
-})
+onMounted(async () => {
+    try {
+        const list = await tagApi.get_nopage();
+        if (!active) return;
+        if (Array.isArray(list)) {
+            tags.value = list;
+            const available = new Set(tags.value.map(tag => tag.tagId));
+            selectedTagIds.value = selectedTagIds.value.filter(id => available.has(id));
+        }
+    } catch {
+        // A failed tag request does not invalidate the saved selection.
+    }
+    if (!active) return;
+    tagsReady = true;
+    if (tagIds.value) void page_change(page.value);
+    else page.value = 1;
+});
+
+onBeforeUnmount(() => {
+    active = false;
+    loadSequence++;
+});
 
 /**
  * 跳页
@@ -122,19 +143,25 @@ async function page_change(pageC = 1, pageSize = activePageSize.value) {
     const sequence = ++loadSequence;
     const ids = tagIds.value;
     page.value = pageC;
-    activePageSize.value = pageSize;
+    tagState.pageSize = pageSize;
     mangaList.value = [];
     count.value = 0;
     loading.value = Boolean(ids);
     if (!ids) return;
 
     try {
-        const res = await mangaApi.get_by_tags(ids, pageC, pageSize, userConfig.order);
+        const order = userConfig.order;
+        let res = await mangaApi.get_by_tags(ids, pageC, pageSize, order);
         if (sequence !== loadSequence) return;
+        const lastPage = Math.max(1, Math.ceil(res.count / pageSize));
+        if (pageC > lastPage) {
+            pageC = lastPage;
+            if (res.count) res = await mangaApi.get_by_tags(ids, pageC, pageSize, order);
+        }
+        if (sequence !== loadSequence) return;
+        page.value = pageC;
         mangaList.value = res.list;
         count.value = res.count;
-        browse.mangaListPage = pageC;
-        browse.mangaListPageSizeCache = pageSize;
     } catch {
         // Keep the new selection empty if its request fails.
     } finally {

@@ -16,6 +16,14 @@ import { build } from 'vite'
 const fixturePath = 'tests/fixtures/list-pages.html'
 const fixtureManga = { mangaId: 1, mangaName: 'Shared manga', mangaCover: 'manga.webp', updateTime: '2025-01-01' }
 const fixtureChapter = { chapterId: 1, mangaId: 1, chapterName: 'Shared chapter', chapterCover: 'chapter.webp', updateTime: '2025-02-01' }
+const tagManga = Array.from({ length: 130 }, (_, index) => {
+  const number = index + 1
+  const tags = []
+  if (number <= 65) tags.push('1')
+  if (number >= 10 && number <= 95) tags.push('2')
+  if (number >= 96) tags.push('205')
+  return { mangaId: 1000 + number, mediaId: 1, mangaName: 'Result ' + number, tags }
+})
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWioAAAAASUVORK5CYII=', 'base64')
 const mime = { html: 'text/html', js: 'text/javascript', css: 'text/css' }
 
@@ -39,13 +47,16 @@ async function eventually(check, message) {
   assert.fail(message)
 }
 
-function fixtureServer(outDir, requests) {
+function fixtureServer(outDir, requests, tagFixture) {
   return createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost')
     const endpoint = url.pathname.replace(/^\/api\//, '')
     if (url.pathname.startsWith('/api/')) {
       const params = Object.fromEntries(url.searchParams)
       requests.push({ endpoint, ...params })
+      const json = (data, status = 200) => response.writeHead(status, {
+        'content-type': 'application/json',
+      }).end(JSON.stringify({ code: status, data }))
       if (endpoint.startsWith('image/cover/')) {
         response.writeHead(200, { 'content-type': 'image/png' }).end(pixel)
         return
@@ -59,11 +70,23 @@ function fixtureServer(outDir, requests) {
       let list = []
       let count = 0
       if (endpoint === 'tag') {
-        list = Array.from({ length: 205 }, (_, index) => ({ tagId: index + 1, tagName: 'Tag ' + (index + 1), mangaCount: 65 }))
+        if (tagFixture.delay) await delay(tagFixture.delay)
+        if (tagFixture.failed) return json(null, 503)
+        list = Array.from({ length: 205 }, (_, index) => ({
+          tagId: index + 1,
+          tagName: 'Tag ' + (index + 1),
+          mangaCount: tagManga.filter(manga => manga.tags.includes(String(index + 1))).length,
+        })).filter(tag => !tagFixture.deleted.has(tag.tagId))
         count = list.length
       } else if (endpoint === 'tags-manga') {
-        count = 65
-        list = slice(count, id => ({ mangaId: 1000 + id, mangaName: 'Result ' + id }))
+        const tags = (params.tagIds || '').split(',')
+        const matching = tagManga.filter(manga => tags.some(tag =>
+          !tagFixture.deleted.has(Number(tag)) && manga.tags.includes(tag),
+        ))
+        if (params.order === 'idDesc') matching.reverse()
+        const available = matching.slice(0, tagFixture.limit)
+        count = available.length
+        list = available.slice(offset, offset + size).map(({ tags, ...manga }) => manga)
       } else if (endpoint === 'collect-manga') {
         count = 28
         list = slice(count, id => ({
@@ -135,7 +158,8 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
   const outDir = join(temp, 'site')
   const profile = join(temp, 'browser')
   const requests = []
-  const server = fixtureServer(outDir, requests)
+  const tagFixture = { deleted: new Set(), failed: false, delay: 0, limit: tagManga.length }
+  const server = fixtureServer(outDir, requests, tagFixture)
   let browser
   let debuggerSession
   try {
@@ -168,7 +192,36 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
     const evaluateUntil = (expression, message) => eventually(() => evaluate(expression), message)
     const show = name => evaluate('window.showPage(' + JSON.stringify(name) + ')')
     const click = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').click()')
+    const change = (selector, value, event = 'input') => evaluate(`(() => {
+      const node = document.querySelector(${JSON.stringify(selector)})
+      node.value = ${JSON.stringify(value)}
+      node.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true }))
+    })()`)
     const calls = endpoint => requests.filter(request => request.endpoint === endpoint)
+    const tagCalls = () => calls('tags-manga')
+    const modernManga = '.tm-tag-list-grid .t-manga-card__name'
+    const legacyManga = '.manga-list-box .manga-name'
+    const nextTagPage = '.media-pager__button[aria-label="下一页"], .media-pager .btn-next'
+    const currentTagPage = () => evaluate('(document.querySelector(".media-pager__status")?.textContent.trim().split("/")[0].trim() || document.querySelector(".el-pager .is-active")?.textContent.trim())')
+    const showTags = (theme, mobile = true) => evaluate(`window.showTagRoute('${theme}', ${mobile})`)
+    const firstTagManga = (selector, title) => evaluateUntil(
+      `document.querySelector(${JSON.stringify(selector)})?.textContent.trim() === ${JSON.stringify(title)}`,
+      title + ' did not render as first tag result',
+    )
+    const nextTagPageSize = async () => {
+      const start = tagCalls().length
+      await click(nextTagPage)
+      await eventually(() => tagCalls().slice(start).some(call => call.page === '2'), 'Tag page two did not load')
+      return Number(tagCalls().slice(start).find(call => call.page === '2').pageSize)
+    }
+    const openTagResult = async (selector, number) => {
+      await click(selector)
+      await evaluateUntil(
+        `document.querySelector('.test-manga-detail')?.dataset.mangaId === '${1000 + number}'`,
+        'The selected tag result did not open its detail route',
+      )
+    }
+    const backToTags = () => evaluate('window.backFromDetail()')
     const viewport = (width, height) => send('Emulation.setDeviceMetricsOverride', {
       width, height, deviceScaleFactor: 1, mobile: width < 768,
     })
@@ -177,7 +230,7 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
     await evaluateUntil('document.querySelectorAll(".test-library [style*=blob]").length === 2', 'Library covers never loaded')
 
     await t.test('shows 205 labels, real paging, and resets the page when the filter changes', async () => {
-      await show('tags')
+      await showTags('A')
       await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Tags did not render')
       assert.equal(calls('tag').at(-1).nopage, 'true')
       assert.equal(calls('tags-manga').length, 0)
@@ -196,6 +249,95 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       await evaluateUntil('document.querySelector(".tm-tag-list-grid .t-manga-card__name")?.textContent === "Result 1"', 'Filter did not reset the page')
       assert.equal(calls('tags-manga').at(-1).page, '1')
       assert.equal(calls('tags-manga').at(-1).tagIds, '1,205')
+      await click('.tm-tag-filter-bar__clear')
+    })
+
+    await t.test('modern tag routes restore selected tags, sort and second page in themes A, B and D', async () => {
+      for (const [theme, width, height] of [['A', 390, 680], ['B', 1135, 920], ['D', 1200, 870]]) {
+        await show('library')
+        await viewport(width, height)
+        await showTags(theme, width < 768)
+        await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', theme + ' tag route did not render')
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active").length'), 0)
+        await click('.tm-tag-chip:nth-child(1)')
+        await evaluateUntil('Boolean(document.querySelector(".media-pager"))', 'Single tag did not load')
+        await click('.tm-tag-chip:nth-child(2)')
+        await evaluateUntil('document.querySelector(".tm-tag-list-result-head").textContent.includes("(95)")', 'The two-tag union did not render')
+        assert.doesNotMatch(await evaluate('document.querySelector(".tm-tag-filter-bar__hint").textContent'), /同时匹配/)
+
+        const order = theme === 'B' ? 'id' : 'idDesc'
+        await change('.tm-sort-select', order, 'change')
+        await firstTagManga(modernManga, 'Result ' + (order === 'id' ? 1 : 95))
+        const pageSize = await nextTagPageSize()
+        const secondPageFirst = order === 'id' ? 1 + pageSize : 95 - pageSize
+        await firstTagManga(modernManga, 'Result ' + secondPageFirst)
+        await openTagResult(modernManga, secondPageFirst)
+
+        const start = tagCalls().length
+        tagFixture.delay = 180
+        try {
+          await backToTags()
+          await firstTagManga(modernManga, 'Result ' + secondPageFirst)
+        } finally {
+          tagFixture.delay = 0
+        }
+        const restored = tagCalls().slice(start)
+        assert.deepEqual(restored.map(({ tagIds, order, page, pageSize }) => ({ tagIds, order, page, pageSize })), [{
+          tagIds: '1,2', order, page: '2', pageSize: String(pageSize),
+        }])
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip:nth-child(-n+2).tm-tag-chip--active").length'), 2)
+        assert.equal(await evaluate('document.querySelector(".tm-sort-select").value'), order)
+        assert.equal(await currentTagPage(), '2')
+
+        await click('.tm-tag-chip:nth-child(2)')
+        await firstTagManga(modernManga, 'Result ' + (order === 'id' ? 1 : 65))
+        assert.equal(tagCalls().at(-1).page, '1')
+        assert.equal(tagCalls().at(-1).tagIds, '1')
+        await click('.tm-tag-filter-bar__clear')
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active, .tm-tag-list-grid .t-manga-card").length'), 0)
+        await show('library')
+        await showTags(theme, width < 768)
+        await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Cleared tag route did not remount')
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active").length'), 0)
+      }
+    })
+
+    await t.test('modern tag restore prunes unavailable IDs after success and retains them on failure', async () => {
+      await click('.tm-tag-chip:nth-child(1)')
+      await evaluateUntil('Boolean(document.querySelector(".media-pager"))', 'First tag did not load')
+      await click('.tm-tag-chip:nth-child(2)')
+      await firstTagManga(modernManga, 'Result 95')
+      await openTagResult(modernManga, 95)
+
+      tagFixture.failed = true
+      const start = tagCalls().length
+      try {
+        await backToTags()
+        await firstTagManga(modernManga, 'Result 95')
+        assert.deepEqual(tagCalls().slice(start).map(call => call.tagIds), ['1,2'])
+      } finally {
+        tagFixture.failed = false
+      }
+
+      await openTagResult(modernManga, 95)
+      tagFixture.deleted.add(2)
+      try {
+        const start = tagCalls().length
+        await backToTags()
+        await firstTagManga(modernManga, 'Result 65')
+        assert.deepEqual(tagCalls().slice(start).map(call => call.tagIds), ['1'])
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active").length'), 1)
+
+        await openTagResult(modernManga, 65)
+        tagFixture.deleted.add(1)
+        const emptyStart = tagCalls().length
+        await backToTags()
+        await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 203', 'Remaining tags did not render')
+        assert.equal(await evaluate('document.querySelectorAll(".tm-tag-chip--active, .tm-tag-list-grid .t-manga-card, .media-pager").length'), 0)
+        assert.equal(tagCalls().length, emptyStart)
+      } finally {
+        tagFixture.deleted.clear()
+      }
     })
 
     await t.test('loads each collection tab once and reuses the library cover cache', async () => {
@@ -236,17 +378,48 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
       assert.equal(calls('collect-chapter').at(-1).order, 'nameDesc')
     })
 
-    await t.test('legacy tags return to page one after changing the selection', async () => {
+    await t.test('legacy tags restore selected tags and page, clamp a shortened list, and reset on change', async () => {
       await viewport(390, 680)
-      await show('legacyTags')
+      await showTags('Legacy')
       await evaluateUntil('document.querySelectorAll(".el-check-tag").length === 205', 'Legacy tags did not render')
       await click('.el-check-tag')
       await evaluateUntil('Boolean(document.querySelector(".media-pager__button"))', 'Legacy tag pager did not render')
-      await click('.media-pager__button[aria-label="下一页"]')
-      await eventually(() => calls('tags-manga').at(-1)?.page === '2', 'Legacy tag did not page forward')
       await click('.el-check-tag:nth-child(2)')
-      await eventually(() => calls('tags-manga').at(-1)?.tagIds === '1,2', 'Legacy tag selection did not load')
-      assert.equal(calls('tags-manga').at(-1).page, '1')
+      await firstTagManga(legacyManga, 'Result 1')
+      const pageSize = await nextTagPageSize()
+      const secondPageFirst = 1 + pageSize
+      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
+      await openTagResult(legacyManga, secondPageFirst)
+      let start = tagCalls().length
+      await backToTags()
+      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
+      assert.deepEqual(tagCalls().slice(start).map(call => [call.tagIds, call.page, call.pageSize]), [['1,2', '2', String(pageSize)]])
+      assert.equal(await evaluate('document.querySelectorAll(".el-check-tag:nth-child(-n+2).is-checked").length'), 2)
+      assert.equal(await currentTagPage(), '2')
+
+      await click('.el-check-tag:nth-child(2)')
+      await firstTagManga(legacyManga, 'Result 1')
+      assert.deepEqual([tagCalls().at(-1).tagIds, tagCalls().at(-1).page], ['1', '1'])
+      await click('.el-check-tag:nth-child(2)')
+      await firstTagManga(legacyManga, 'Result 1')
+      await click(nextTagPage)
+      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
+      await openTagResult(legacyManga, secondPageFirst)
+      tagFixture.deleted.add(2)
+      tagFixture.limit = 1
+      try {
+        start = tagCalls().length
+        await backToTags()
+        await firstTagManga(legacyManga, 'Result 1')
+        assert.deepEqual(tagCalls().slice(start).map(call => [call.tagIds, call.page, call.pageSize]), [
+          ['1', '2', String(pageSize)], ['1', '1', String(pageSize)],
+        ])
+        assert.equal(await evaluate('document.querySelectorAll(".el-check-tag.is-checked").length'), 1)
+        assert.equal(await currentTagPage(), '1')
+      } finally {
+        tagFixture.deleted.clear()
+        tagFixture.limit = tagManga.length
+      }
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

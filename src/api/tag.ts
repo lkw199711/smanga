@@ -1,4 +1,4 @@
-import { ResType } from '@/type/api';
+import type { ApiTag, ResType } from '@/type/api';
 import { ajax } from './index';
 
 type tagParams = {
@@ -17,7 +17,11 @@ type tagItemType = {
 	checked: boolean;
 };
 
-export { tagParams, tagItemType };
+type TagListItem = Pick<ApiTag, 'tagId' | 'tagName' | 'tagColor' | 'description'> & {
+	mangaCount?: number;
+};
+
+export { tagParams, tagItemType, TagListItem };
 
 const tagApi = {
 	/**
@@ -45,7 +49,7 @@ const tagApi = {
 	get_nopage: async function () {
 		const res = ajax.get('tag', { params: { nopage: true } });
 
-		const resData: ResType = (await res).data;
+		const resData: ResType<unknown, TagListItem> = (await res).data;
 
 		return resData.list;
 	},

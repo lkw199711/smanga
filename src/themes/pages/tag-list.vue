@@ -15,11 +15,11 @@
 
     <div ref="headerRef" class="tm-tag-list-header">
       <div class="tm-tag-list-filter" v-if="tags.length">
-        <TagFilterBar :tags="tags" v-model="selectedTagIds" />
+        <TagFilterBar :tags="tags" :model-value="selectedTagIds" @update:model-value="changeTags" />
       </div>
       <div class="tm-tag-list-result-head" v-if="selectedTagIds.length">
         <span>筛选结果 ({{ total }})</span>
-        <SortSelector v-model="orderBy" model="manga" />
+        <SortSelector :model-value="orderBy" model="manga" @update:model-value="changeOrder" />
       </div>
     </div>
 
@@ -33,7 +33,7 @@
         :disabled="loading"
         :refresh="refreshBatch"
       />
-      <div ref="gridRef" class="tm-tag-list-grid">
+      <div v-if="tagsReady" ref="gridRef" class="tm-tag-list-grid">
         <MangaCard
           v-for="item in visibleManga" v-batch-item="batch.item('manga', item)"
           :key="item.mangaId"
@@ -56,7 +56,7 @@
     </div>
 
     <!-- 空标签状态 -->
-    <div class="tm-tag-list-empty" v-if="tags.length === 0">
+    <div class="tm-tag-list-empty" v-if="tagsReady && tags.length === 0">
       {{ isAdmin ? '暂无标签，点击右上角新增标签' : '暂无标签' }}
     </div>
 
@@ -120,13 +120,13 @@
 <script lang="ts" setup>
 import BatchToolbar from '@/themes/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
-import { ref, onMounted, computed, nextTick, watch } from 'vue'
+import { ref, onBeforeUnmount, onMounted, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import tagApi from '@/api/tag'
 import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
 import { useListPage } from '@/themes/composables/use-list-page'
-import { themeListKeys } from '@/themes/stores/list-state'
+import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state'
 import TagFilterBar from '@/themes/components/tag-filter-bar.vue'
 import MangaCard from '@/themes/components/manga-card.vue'
 import SortSelector from '@/themes/components/sort-selector.vue'
@@ -138,26 +138,49 @@ import { invalidateTagCache } from '@/themes/components/composables/use-tag-pick
 import type { TagItem } from '@/themes/components/tag-filter-bar.vue'
 
 const router = useRouter()
+const listState = useThemeListStateStore()
 
 const tags = ref<TagItem[]>([])
-const selectedTagIds = ref<number[]>([])
+const tagsReady = ref(false)
+const selectedTagIds = computed(() => listState.tagFilter.tagIds)
+const orderBy = computed(() => listState.tagFilter.orderBy)
+const tagIds = computed(() => selectedTagIds.value.join(','))
 const gridRef = ref<HTMLElement | null>(null)
 const headerRef = ref<HTMLElement | null>(null)
-const orderBy = ref('')
-const tagIds = computed(() => selectedTagIds.value.join(','))
-const { list: mangaList, count: total, page, pageSize, pageSizes, loading, pageChange, reset } = useListPage({
+let active = true
+let initialTags: Promise<void> | undefined
+
+onMounted(() => {
+  initialTags = loadTags().then(() => { if (active) tagsReady.value = true })
+})
+onBeforeUnmount(() => { active = false })
+
+const { list: mangaList, count: total, page, pageSize, pageSizes, loading, pageChange, load, reset } = useListPage({
   kind: 'manga',
   cacheKey: themeListKeys.route('tag-list'),
   container: gridRef,
   layoutHeader: headerRef,
   useItemEstimate: true,
-  immediate: false,
+  immediate: Boolean(selectedTagIds.value.length),
   loader: async ({ page, pageSize }) => {
-    if (!tagIds.value) return { list: [], count: 0 }
+    // Validate restored IDs before querying, even when the page size is fixed.
+    await initialTags
+    if (!active || !tagIds.value) return { list: [], count: 0 }
     return tagApi.get_manga_by_tags(tagIds.value, page, pageSize, orderBy.value)
   },
 })
-watch([tagIds, orderBy], ([ids], [previousIds]) => reset(ids !== previousIds))
+
+function changeTags(ids: number[]) {
+  if (ids.join(',') === tagIds.value) return
+  listState.setTagFilter(ids, orderBy.value)
+  void reset(true)
+}
+
+function changeOrder(order: string) {
+  if (order === orderBy.value) return
+  listState.setTagFilter(selectedTagIds.value, order)
+  void reset()
+}
 const visibleManga = computed(() => selectedTagIds.value.length ? mangaList.value : [])
 const createDialogVisible = ref(false)
 const creating = ref(false)
@@ -176,20 +199,22 @@ const cardVariant = computed(() => {
 async function loadTags() {
   try {
     const list = await tagApi.get_nopage()
-    tags.value = (list || []).map((t: any) => ({
+    if (!active || !Array.isArray(list)) return false
+    tags.value = list.map((t) => ({
       tagId: t.tagId,
       tagName: t.tagName,
       tagColor: t.tagColor || '#6366f1',
       mangaCount: t.mangaCount,
     }))
+    const available = new Set(tags.value.map(tag => tag.tagId))
+    const validIds = selectedTagIds.value.filter(id => available.has(id))
+    if (validIds.length === selectedTagIds.value.length) return false
+    listState.setTagFilter(validIds, orderBy.value)
+    return true
   } catch {
-    tags.value = []
+    return false
   }
 }
-
-onMounted(() => {
-  loadTags()
-})
 
 async function openCreate() {
   if (!isAdmin.value) return
@@ -214,7 +239,7 @@ async function createTag() {
     await tagApi.add(tagName, createForm.value.tagColor, createForm.value.description.trim())
     invalidateTagCache()
     createDialogVisible.value = false
-    await loadTags()
+    if (await loadTags()) await load()
     toast.success('标签新增成功')
   } catch (error: any) {
     toast.error(error?.response?.data?.message || error?.message || '标签新增失败')
