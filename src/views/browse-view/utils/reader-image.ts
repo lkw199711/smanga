@@ -1,3 +1,7 @@
+import { ElMessage } from 'element-plus';
+import imageApi from '@/api/image';
+import i18n from '@/i18n';
+
 /**
  * Load and decode a reader image before it is swapped into the visible page.
  * Keeping the current page mounted until this resolves avoids placeholder flashes.
@@ -35,4 +39,12 @@ export async function loadReaderImage(src: string): Promise<HTMLImageElement> {
 export async function preloadReaderImage(src: string): Promise<void> {
 	if (!src) return;
 	await loadReaderImage(src);
+}
+
+export async function downloadReaderImage(file: string) {
+	try {
+		await imageApi.downloadOriginal(file);
+	} catch {
+		ElMessage.error(i18n.global.t('browse.imgLoadError'));
+	}
 }

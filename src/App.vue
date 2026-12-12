@@ -16,7 +16,7 @@ import { global_set_json, Cookies } from '@/utils';
 import { config, pageSizeConfig, userConfig } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
 import languages from '@/store/language';
-import { computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme } from '@/style/theme';
 import userApi from './api/account';
@@ -27,18 +27,17 @@ import { preferencesStore } from '@/store/preferences';
 import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
 import { normalizeUserConfigPayload } from '@/utils/user-config';
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
+import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
+import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
+import { useDarkUi } from '@/themes/composables/use-dark-ui';
 
 
 const route = useRoute();
 const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
+useDarkUi();
 
-// 暗色主题同时标记在 html 上，供 teleport 到 body 的弹层/骨架屏继承暗色变量。
-watchEffect(() => {
-	const dark = preferencesStore.colorTheme === 'dark' || preferencesStore.themeDColor === 'dark';
-	document.documentElement.classList.toggle('smanga-dark-ui', dark);
-});
 
 const elLocale = computed(() => {
 	const index = userConfig.language;
@@ -92,6 +91,7 @@ async function system_init() {
 	if (['/', '/init', '/login', '/t/login', '/register'].includes(route.path)) return
 
 	const token = Cookies.getToken();
+	if (token) void refreshReaderCompressionAvailability(token !== initializedToken);
 	if (token && token === initializedToken) return;
 
 	// 获取用户设置
@@ -104,6 +104,14 @@ async function system_init() {
 }
 
 let initializedToken = '';
+
+function refreshCompressionOnFocus() {
+	if (document.visibilityState === 'visible' && Cookies.getToken()) {
+		void refreshReaderCompressionAvailability(true);
+	}
+}
+document.addEventListener('visibilitychange', refreshCompressionOnFocus);
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', refreshCompressionOnFocus));
 
 function init_platform() {
 	// APK 的 WebView 在页面脚本加载前已设置 User-Agent；javaObj 可能稍后才注入。
@@ -151,7 +159,11 @@ async function get_setting() {
 	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
-	Object.assign(userConfig, configValue.userConfig);
+	Object.assign(userConfig, configValue.userConfig, {
+		readImageQuality: readerImagePreference(configValue.userConfig.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig.readImageCustomQuality),
+	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 
 	preferencesStore.refreshLegacyValues();

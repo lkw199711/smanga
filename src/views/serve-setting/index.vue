@@ -129,15 +129,6 @@
       <el-form :model="form" label-width="160px" size="default">
         <el-row :gutter="20">
           <el-col :span="24">
-            <el-form-item label="封面压缩大小">
-              <el-input v-model="form.compress.poster" placeholder="输入压缩大小" type="number"
-                :style="{ width: '150px' }"></el-input>
-              <span class="suffix ml-2 text-gray-500">KB</span>
-              <el-button type="primary" @click="confirm_poster_size" class="ml-4">确定</el-button>
-            </el-form-item>
-          </el-col>
-
-          <el-col :span="24">
             <el-form-item label="压缩文件保存时长">
               <el-input v-model="form.compress.saveDuration" placeholder="输入保存天数" type="number"
                 :style="{ width: '150px' }"></el-input>
@@ -186,7 +177,6 @@
       </el-form>
 
       <div class="form-note mt-4 text-gray-500 text-sm">
-        <p>• 封面压缩大小单位为KB,设置过小将影响封面质量.</p>
         <p>• 文件保存周期单位为天,填写0不删除文件.</p>
         <p>• 开启同步加载压缩包后,浏览章节时会在单词请求等待压缩包解压完成.适合比较小的章节</p>
         <p>• 解压缓存自动清理:设置解压缓存的自动清理策略.</p>
@@ -194,6 +184,20 @@
         <p>• 选择"通过cron定时清理"会按照设置的cron表达式定期执行清理.</p>
         <p>• 解压缓存数量限制:设置最大缓存数量,当超过限制时会清理最旧的缓存.</p>
       </div>
+    </el-card>
+
+    <el-card class="setting-card mt-6" shadow="hover">
+      <template #header>
+        <span class="card-title">{{ $t('option.compression.coverTitle') }}</span>
+      </template>
+      <cover-compression-settings />
+    </el-card>
+
+    <el-card class="setting-card mt-6" shadow="hover">
+      <template #header>
+        <span class="card-title">{{ $t('option.imageCompressionTitle') }}</span>
+      </template>
+      <reader-compression-settings />
     </el-card>
 
     <!-- 队列设置卡片 -->
@@ -510,6 +514,8 @@
 <script setup lang="ts">
 import { ref, onMounted, reactive, computed } from 'vue';
 import serveSettingApi from '@/api/serve-setting';
+import ReaderCompressionSettings from '@/components/reader-compression-settings.vue';
+import CoverCompressionSettings from '@/components/cover-compression-settings.vue';
 import { Check } from '@element-plus/icons-vue';
 
 const coverArr = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
@@ -536,7 +542,6 @@ const form = reactive({
   compress: {
     auto: 0,
     saveDuration: 30,
-    poster: 300,
     bookmark: 300,
     sync: 1,
     autoClear: 0,
@@ -670,14 +675,6 @@ async function comfirm_create_poster() {
     await serveSettingApi.set('scan', 'createMediaPoster', form.scan.createMediaPoster);
   } catch (error) {
     console.error('Failed to set create media poster:', error);
-  }
-}
-
-async function confirm_poster_size() {
-  try {
-    await serveSettingApi.set('compress', 'poster', form.compress.poster);
-  } catch (error) {
-    console.error('Failed to set poster size:', error);
   }
 }
 

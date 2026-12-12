@@ -91,6 +91,8 @@ import loginApi from '@/api/login';
 import userApi from '@/api/account';
 import useBrowseStore from '@/store/browse';
 import { normalizeUserConfigPayload } from '@/utils/user-config';
+import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
+import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
 
 const router = useRouter();
 const userName = ref('');
@@ -152,12 +154,17 @@ async function do_login() {
 }
 
 async function load_user_config() {
+	void refreshReaderCompressionAvailability(true);
 	const res = await userApi.get_user_config();
 	const configValue = normalizeUserConfigPayload(res);
 	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
-	Object.assign(userConfig, configValue.userConfig);
+	Object.assign(userConfig, configValue.userConfig, {
+		readImageQuality: readerImagePreference(configValue.userConfig.readImageQuality),
+		readImageCustomWidth: readerCustomWidth(configValue.userConfig.readImageCustomWidth),
+		readImageCustomQuality: readerCustomQuality(configValue.userConfig.readImageCustomQuality),
+	});
 	Object.assign(pageSizeConfig, configValue.pageSizeConfig);
 
 	if (userConfig?.mangaPageSize != 0) {

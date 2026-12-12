@@ -87,6 +87,7 @@
             </button>
           </div>
 
+          <reader-quality-select v-if="!['pdf', 'pdfView'].includes(currentMode)" class="lcp-image-quality" />
           <!-- 页码滑块 -->
           <template v-if="browse.pageCount > 0">
             <div class="lcp-section-label lcp-page-label">
@@ -218,7 +219,8 @@
 <script lang="ts" setup>
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { config, userConfig } from '@/store'
+import { config, userConfig, pageSizeConfig } from '@/store'
+import ReaderQualitySelect from '@/components/reader-quality-select.vue'
 import i18n from '@/i18n'
 import useBrowseStore from '@/store/browse'
 import userApi from '@/api/account'
@@ -373,7 +375,7 @@ async function toggleBookmark() {
 type ReaderUserConfigKey = 'showPageNumber' | 'pageTurningReverse' | 'userSlider' | 'loadAllFlowIamge'
 function toggleUserConfig(key: ReaderUserConfigKey) {
   ;(userConfig as any)[key] = !(userConfig as any)[key]
-  userApi.update_user_config({ userConfig }).catch((e) => {
+  userApi.update_user_config({ userConfig: { userConfig, pageSizeConfig } }).catch((e) => {
     console.error('保存用户设置失败:', e)
   })
 }
@@ -588,6 +590,11 @@ function goChapter(chapterId: number) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.lcp-image-quality {
+  margin: 1.4rem 0.2rem 0.8rem;
+  font-size: 1.15rem;
 }
 
 .lcp-page-progress {

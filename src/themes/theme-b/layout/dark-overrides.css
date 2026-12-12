@@ -401,27 +401,6 @@
 	color: var(--sb-text-3) !important;
 }
 
-/* 响应式表格 */
-.tb-dark .rt-table-wrap {
-	background: var(--sb-card) !important;
-	border-color: var(--sb-border) !important;
-}
-.tb-dark .rt-table,
-.tb-dark .rt-table th,
-.tb-dark .rt-table td {
-	color: var(--sb-text);
-	border-color: var(--sb-border) !important;
-}
-.tb-dark .rt-table thead,
-.tb-dark .rt-table th {
-	background: var(--sb-bg-elev) !important;
-	color: var(--sb-text-2) !important;
-}
-.tb-dark .rt-table tbody tr:hover,
-.tb-dark .rt-table tbody tr:nth-child(even) {
-	background: var(--sb-bg-elev) !important;
-}
-
 /* 排序选择 / 过滤条 */
 .tb-dark .sort-selector,
 .tb-dark .tm-tag-filter-bar {
@@ -484,31 +463,6 @@
 	background: var(--sb-bg-hover) !important;
 	color: var(--sb-text-3) !important;
 	border-color: var(--sb-border) !important;
-}
-
-/* 通用对话框 */
-.tb-dark .tm-edit-dialog,
-.tb-dark .tm-create-dialog,
-.tb-dark .ta-dialog,
-.tb-dark .ta-dialog-head,
-.tb-dark .ta-dialog-body,
-.tb-dark .ta-dialog-foot {
-	background: var(--sb-card) !important;
-	color: var(--sb-text);
-	border-color: var(--sb-border) !important;
-}
-.tb-dark .ta-dialog-overlay {
-	background: rgba(0, 0, 0, 0.6) !important;
-}
-.tb-dark .ta-dialog-close {
-	color: var(--sb-text-3) !important;
-}
-.tb-dark .ta-dialog-close:hover {
-	color: var(--sb-text) !important;
-}
-.tb-dark .tm-edit-dialog label,
-.tb-dark .tm-create-dialog label {
-	color: var(--sb-text-2) !important;
 }
 
 /* media-cover(避免覆盖 background-image) */

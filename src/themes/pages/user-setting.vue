@@ -154,6 +154,7 @@
       <!-- 阅读设置 -->
       <div class="setting-card">
         <h3>阅读设置</h3>
+        <reader-quality-select preference class="setting-row" @change="save" />
         <div class="setting-row">
           <span class="setting-label">翻页方向反转</span>
           <label class="setting-switch">
@@ -330,7 +331,8 @@
 <script lang="ts" setup>
 import { ref, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { userConfig, userInfo, mangaSortOrder, chapterSortOrder } from '@/store'
+import { userConfig, userInfo, mangaSortOrder, chapterSortOrder, pageSizeConfig } from '@/store'
+import ReaderQualitySelect from '@/components/reader-quality-select.vue'
 import { themeState, setTheme } from '@/themes/store'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import colorThemeList from '@/store/theme'
@@ -439,7 +441,7 @@ function getSortLabel(sort: string): string {
 async function save() {
   try {
     preferencesStore.setLanguage(userConfig.language)
-    await userApi.update_user_config({ userConfig })
+    await userApi.update_user_config({ userConfig: { userConfig, pageSizeConfig } })
     showSaveHint('已保存', 'success')
   } catch (e) {
     console.error('保存设置失败:', e)
@@ -460,7 +462,7 @@ async function saveAll() {
     // 保存页面容量
     await savePageSize()
     // 保存用户配置
-    await userApi.update_user_config({ userConfig })
+    await userApi.update_user_config({ userConfig: { userConfig, pageSizeConfig } })
     showSaveHint('全部设置已保存', 'success')
   } catch (e) {
     console.error('保存设置失败:', e)
@@ -705,6 +707,11 @@ function back_old_theme(){
 
 .setting-row:last-child {
   border-bottom: none;
+}
+
+.setting-row.reader-quality-select {
+  --reader-quality-font-size: 1.4rem;
+  font-size: 1.5rem;
 }
 
 .setting-label {

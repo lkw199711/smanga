@@ -12,6 +12,8 @@ import {
 	type ScheduledTaskHandle,
 } from '@/utils/request-scheduler';
 import placeholder from '@/assets/s-blue-high.png';
+import { coverCompressionSignature } from '@/utils/cover-compression';
+import type { ReaderImageOptions, ReaderImageProfile } from '@/utils/reader-image-quality';
 
 const img = Axios.create({
 	baseURL: url + '/image',
@@ -44,18 +46,27 @@ const imageCache = useImageStore(pinia);
 
 interface ImageGetOptions {
 	file: string;
+	profile?: ReaderImageProfile;
+	width?: number;
+	quality?: number;
 	saveCache?: boolean;
 	again?: boolean;
 	priority?: number;
 	signal?: AbortSignal;
 }
 
-interface CoverGetOptions extends Omit<ImageGetOptions, 'file'> {
+interface CoverGetOptions extends Omit<ImageGetOptions, 'file' | 'profile'> {
 	kind: 'manga' | 'chapter' | 'meta';
 	id?: number | string;
 	file?: string;
 	version?: string;
 	cacheOnly?: boolean;
+}
+
+interface ChapterImageRequest {
+	page: number;
+	chapterId: number;
+	mangaId: number;
 }
 
 interface PendingImageRequest {
@@ -139,10 +150,14 @@ function getOrCreateImageRequest({
 	file,
 	key = file,
 	coverUrl,
+	profile,
+	width,
+	quality,
+	chapter,
 	saveCache = true,
 	again = true,
 	priority = 0,
-}: Omit<ImageGetOptions, 'signal'> & {key?: string; coverUrl?: string}) {
+}: Omit<ImageGetOptions, 'signal'> & {key?: string; coverUrl?: string; chapter?: ChapterImageRequest}) {
 	const existing = pendingImages.get(key);
 	if (existing) {
 		existing.saveCache ||= saveCache;
@@ -164,10 +179,10 @@ function getOrCreateImageRequest({
 				try {
 					const response = coverUrl
 						? await img({url: coverUrl, signal})
-						: await img({data: {file}, signal});
+						: await img({data: {file, profile, ...chapter, ...(profile === 'custom' && {width, quality})}, signal});
 					if (signal.aborted) throw createAbortError();
 
-					if (entry.saveCache) {
+					if (entry.saveCache && response.headers['x-cover-cache'] !== 'stale') {
 						imageCache.set(
 							key,
 							response.data,
@@ -213,19 +228,28 @@ function getOrCreateImageRequest({
 const imageApi = {
 	async get({
 		file,
+		profile = 'original',
+		width,
+		quality,
 		saveCache = true,
 		again = true,
 		priority = 0,
 		signal,
-	}: ImageGetOptions): Promise<any> {
+	}: ImageGetOptions, chapter?: ChapterImageRequest): Promise<any> {
 		if (!file) return false;
 		if (signal?.aborted) throw createAbortError();
 
-		const cached = imageCache.get(file);
+		const key = JSON.stringify(['image', file, profile, ...(profile === 'custom' ? [width ?? null, quality ?? null] : [])]);
+		const cached = imageCache.get(key);
 		if (cached) return cached;
 
 		const entry = getOrCreateImageRequest({
 			file,
+			key,
+			profile,
+			width,
+			quality,
+			chapter,
 			saveCache,
 			again,
 			priority,
@@ -237,7 +261,7 @@ const imageApi = {
 		const coverId = Number(id);
 		if (!Number.isSafeInteger(coverId) || coverId <= 0) return this.get({file, signal, ...options});
 		if (signal?.aborted) throw createAbortError();
-		const key = JSON.stringify(['cover', kind, coverId, file, version, cacheOnly]);
+		const key = JSON.stringify(['cover', kind, coverId, file, version, cacheOnly, kind === 'meta' ? undefined : coverCompressionSignature.value]);
 		const cached = imageCache.get(key);
 		if (cached) return cached;
 		const entry = getOrCreateImageRequest({
@@ -280,11 +304,27 @@ const imageApi = {
 		file: string,
 		page: number,
 		chapterId: number,
-		mangaId: number
+		mangaId: number,
+		options?: ReaderImageProfile | ReaderImageOptions,
+		signal?: AbortSignal,
 	) {
 		if (!file) return false;
+		if (options !== undefined) {
+			const settings = typeof options === 'string' ? {profile: options} : options;
+			return this.get({file, ...settings, signal}, {page, chapterId, mangaId});
+		}
 		const res = await img({data: {file, page, chapterId, mangaId}});
 		return res.data;
+	},
+
+	async downloadOriginal(file: string) {
+		if (!file) return;
+		const { data: objectUrl } = await img({data: {file, profile: 'original'}});
+		const link = document.createElement('a');
+		link.href = objectUrl;
+		link.download = file.split(/[\\/]/).pop() || 'smangaImage';
+		link.click();
+		window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
 	},
 
 	async upload({

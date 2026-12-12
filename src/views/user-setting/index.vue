@@ -83,6 +83,9 @@
             <span class="card-title">阅读设置</span>
           </div>
         </template>
+        <el-form-item :label="$t('option.defaultImageQuality')" class="setting-item">
+          <reader-quality-select preference hide-label />
+        </el-form-item>
         <el-form-item label="翻页方向反转" class="setting-item">
           <el-switch v-model="userConfig.pageTurningReverse" @change="switch_change" />
         </el-form-item>
@@ -191,6 +194,7 @@
 
 <script setup lang="ts">
 import {userConfig, mangaSortOrder, chapterSortOrder} from '@/store';
+import ReaderQualitySelect from '@/components/reader-quality-select.vue';
 import {useI18n} from 'vue-i18n';
 import {set_theme, themes} from '@/style/theme';
 import theme from '@/store/theme';

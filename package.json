@@ -10,7 +10,8 @@
     "build-baota": "vite build --mode baota",
     "build-docker": "vite build --mode docker",
     "serve-baota": "vite --mode baota",
-    "serve-docker": "vite --mode docker"
+    "serve-docker": "vite --mode docker",
+    "test:image-compression": "node --test tests/image-compression.browser.test.mjs"
   },
   "main": "background.js",
   "dependencies": {
