@@ -1,9 +1,14 @@
 <template>
-	<div :class="['t-tabs', `t-tabs--${variant}`]">
+	<div
+		:class="segmented ? 't-segmented-tabs' : ['t-tabs', `t-tabs--${variant}`]"
+		:data-variant="segmented ? variant : undefined"
+	>
 		<button
 			v-for="tab in tabs"
 			:key="tab.value"
-			:class="['t-tab', { 't-tab--active': tab.value === modelValue }]"
+			type="button"
+			:class="segmented ? 't-segmented-tab' : ['t-tab', { 't-tab--active': tab.value === modelValue }]"
+			:aria-pressed="segmented ? tab.value === modelValue : undefined"
 			@click="emit('update:modelValue', tab.value)"
 		>
 			{{ tab.label }}
@@ -19,6 +24,7 @@ defineProps<{
 	tabs: { label: string; value: string; count?: number }[]
 	modelValue: string
 	variant?: 'A' | 'B' | 'D'
+	segmented?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -33,6 +39,62 @@ const emit = defineEmits<{
 	gap: 0.4rem;
 	margin-bottom: 1.8rem;
 }
+
+.t-segmented-tabs {
+	--segment-text: var(--list-control-text, #1f2937);
+	--segment-accent: var(--list-control-accent, #2563eb);
+	display: inline-grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	vertical-align: top;
+	gap: 0.3rem;
+	padding: 0.3rem;
+	border: 1px solid color-mix(in srgb, var(--segment-text) 13%, transparent);
+	border-radius: 1.1rem;
+	background: color-mix(in srgb, var(--segment-text) 4%, transparent);
+}
+
+.t-segmented-tabs[data-variant='B'] {
+	--segment-accent: var(--sb-accent, #7e22ce);
+}
+
+.t-segmented-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.6rem;
+	min-width: 7.8rem;
+	min-height: 3.2rem;
+	padding: 0.4rem 1.2rem;
+	border: 1px solid transparent;
+	border-radius: 0.8rem;
+	background: transparent;
+	color: var(--segment-text);
+	font: inherit;
+	font-size: 1.35rem;
+	font-weight: 500;
+	line-height: 1.3;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.t-segmented-tab:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--segment-text) 6%, transparent);
+}
+
+.t-segmented-tab[aria-pressed='true'] {
+	border-color: color-mix(in srgb, var(--segment-accent) 22%, transparent);
+	background: color-mix(in srgb, var(--segment-accent) 12%, transparent);
+	color: var(--segment-accent);
+	font-weight: 600;
+}
+
+.t-segmented-tab:focus-visible {
+	outline: 2px solid var(--segment-accent);
+	outline-offset: -2px;
+}
+
+.t-segmented-tab:disabled { cursor: default; }
 
 /* ===== Theme A: 下划线风格 ===== */
 .t-tabs--A {

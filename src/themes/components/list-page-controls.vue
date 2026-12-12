@@ -5,7 +5,6 @@
         'list-page-header--mobile': mobile,
         'list-page-header--batch': batch.active.value,
         'list-page-header--filter': filterOpen,
-        'list-page-header--persistent': slots.persistent,
       }">
         <div class="list-page-header-main" :inert="filterOpen">
           <div class="list-page-header-track">
@@ -82,11 +81,15 @@
             <span>退出</span>
           </button>
         </div>
-        <div v-if="slots.persistent" class="list-page-header-persistent">
-          <slot name="persistent" />
+        <div v-if="mobile && slots.persistent" class="list-page-header-persistent">
+          <slot name="persistent" :mobile="true" />
         </div>
       </div>
     </Teleport>
+
+    <div v-if="!mobile && slots.persistent" class="list-page-secondary">
+      <slot name="persistent" :mobile="false" />
+    </div>
 
     <slot />
 
@@ -235,14 +238,8 @@ function submitSearch() {
   border: 0;
 }
 
-.list-page-header--persistent { padding-bottom: 0; }
-.list-page-header--persistent:not(.list-page-header--mobile) {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  background: var(--list-control-bg);
-}
 .list-page-header-persistent { grid-row: 2; min-width: 0; }
+.list-page-secondary { margin-bottom: 1.8rem; }
 
 .list-page-header-main,
 .list-page-header-search {

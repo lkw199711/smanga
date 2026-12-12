@@ -16,9 +16,9 @@
     :loading="loading"
     :refresh="refreshBatch"
   >
-    <template #persistent>
+    <template #persistent="{ mobile }">
       <fieldset class="collect-tabs" aria-label="收藏类型" :disabled="batch.locked.value">
-        <TabsSwitcher v-model="tab" :variant="variant" :tabs="tabs" />
+        <TabsSwitcher v-model="tab" :variant="variant" :tabs="tabs" :segmented="!mobile" />
       </fieldset>
     </template>
 

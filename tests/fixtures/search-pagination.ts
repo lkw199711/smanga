@@ -3,6 +3,7 @@ import { createRouter, createMemoryHistory, RouterView, useRoute } from 'vue-rou
 import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
+import { useSessionStore } from '@/store/session'
 import useSearchStore from '@/store/search'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
@@ -39,7 +40,7 @@ const router = createRouter({
         },
       },
       children: [
-        { path: 'search', name: 't-search', component: ThemeBridge, props: { page: 'search' } },
+        { path: 'search', name: 't-search', component: ThemeBridge, props: { page: 'search' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },
@@ -67,6 +68,9 @@ Object.assign(window, {
   },
   changeMangaSearchOrder(order: string) {
     userConfig.order = order
+  },
+  setSearchAdmin(admin: boolean) {
+    useSessionStore().role = admin ? 'admin' : 'user'
   },
   backFromDetail() {
     router.back()

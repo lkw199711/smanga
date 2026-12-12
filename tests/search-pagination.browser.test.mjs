@@ -175,7 +175,7 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
     const backToSearch = () => evaluate('window.backFromDetail()')
     const searchManga = '.touch-dom .t-manga-card__name'
     const searchChapter = '.touch-dom .t-chapter-item__title'
-    const searchBar = ':is(.ta-search-bar, .tb-search-bar, .td-search-bar)'
+    const searchBar = '.list-page-header .list-page-search'
     const searchCalls = () => requests.filter(({ endpoint }) => endpoint === 'search-mangas' || endpoint === 'search-chapters')
     const showSearch = (theme, text, mobile = false) => evaluate(
       `window.showSearchRoute('${theme}', ${JSON.stringify(text)}, ${mobile})`,
@@ -273,9 +273,10 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       assert.deepEqual(searchRequestsSince(start), [[text, 'manga', anchored, newSize]])
 
       const clamp = 'clamp'
+      await click('.list-page-header button[aria-label="筛选"]')
       await change(searchBar + ' input', clamp)
       const submit = searchCalls().length
-      await click(searchBar + ' button')
+      await click(searchBar + ' button[type=submit]')
       await firstResult(searchManga, clamp + ' manga 1')
       assert.deepEqual(searchRequestsSince(submit), [[clamp, 'manga', 1, newSize]])
       await nextSearchPage(searchManga, clamp, 'manga', newSize)
@@ -293,7 +294,7 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       await waitForSearch(searchManga, clamp, 'manga', 1, newSize)
       assert.equal(searchCalls().at(-1).order, 'id')
 
-      await click('.t-tab:nth-child(2)')
+      await click('.search-tabs button:last-child')
       await firstResult(searchChapter, clamp + ' chapter 1')
       const chapterText = 'chapter-results'
       await evaluate(`window.changeSearchKeyword('${chapterText}')`)
@@ -310,6 +311,68 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       await backToSearch()
       await firstResult(searchChapter, clamp + ' chapter 1')
       assert.equal(searchCalls().at(-1).page, '1')
+    })
+
+    await t.test('modern search uses the shared filters and selection controls in A, B, and D', async () => {
+      for (const [theme, width] of [['A', 320], ['B', 1280], ['D', 390], ['A', 1280], ['B', 390], ['D', 1280]]) {
+        const mobile = width < 768
+        await viewport(width, 780)
+        await evaluate('window.setSearchAdmin(false)')
+        await showSearch(theme, '', mobile)
+        const header = `${mobile ? `.s${theme.toLowerCase()}-mobile-header` : '.search-page'} .list-page-header`
+        const search = `${header} .list-page-search`
+        const filter = `${header} button[aria-label="筛选"]`
+        const batch = `${header} .batch-toolbar-trigger button`
+        const tabs = `${mobile ? header : '.search-page .list-page-secondary'} .search-tabs`
+        const mangaTab = `${tabs} button:first-child`
+        const chapterTab = `${tabs} button:last-child`
+
+        await evaluateUntil(`Boolean(document.querySelector('${header} button[aria-label="搜索"]'))`, `${theme} search controls did not mount`)
+        if (!mobile) {
+          assert.ok(await evaluate(`(() => {
+            const toolbar = document.querySelector('${header}')
+            const selector = document.querySelector('${tabs} .t-segmented-tabs')
+            return !toolbar.contains(selector)
+              && getComputedStyle(toolbar).backgroundColor === 'rgba(0, 0, 0, 0)'
+              && selector.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom >= 8
+          })()`), 'Desktop search tabs should sit below a transparent toolbar with spacing')
+        }
+        await click(mangaTab)
+        await click(`${header} button[aria-label="搜索"]`)
+        const text = `shared-${theme}-${width}`
+        await change(`${search} input`, ` ${text} `)
+        await click(`${search} button[type=submit]`)
+        await firstResult(searchManga, `${text} manga 1`)
+        assert.equal(searchCalls().at(-1).searchText, text)
+        assert.equal(searchCalls().at(-1).page, '1')
+        assert.equal(await evaluate(`document.querySelector('${header} h1').textContent`), `搜索「${text}」`)
+        assert.equal(await evaluate(`document.querySelector('${header} .list-page-count').textContent`), '180')
+        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
+        assert.equal(await evaluate(`Boolean(document.querySelector('${batch}'))`), false)
+
+        await click(filter)
+        await change(`${search} input`, 'unsubmitted-keyword')
+        await click(`${header} .list-page-header-search > button`)
+        await evaluate('window.setSearchAdmin(true)')
+        await click(batch)
+        assert.equal(await evaluate(`document.querySelector('${filter}').disabled`), true)
+        await click(`${header} button[aria-label="全选当前页"]`)
+        assert.equal(await evaluate('document.querySelectorAll(".search-grid [data-batch-selected=true]").length'), Number(searchCalls().at(-1).pageSize))
+        assert.equal(await evaluate('document.querySelector(".search-page .batch-toolbar-panel .list-page-action--danger").textContent'), '删除')
+        await click(chapterTab)
+        await firstResult(searchChapter, `${text} chapter 1`)
+        if (!mobile) assert.equal(await evaluate(`document.querySelector('${chapterTab}').getAttribute('aria-pressed')`), 'true')
+        assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
+        assert.equal(await evaluate('document.querySelectorAll(".search-page [data-batch-selected=true]").length'), 0)
+
+        await click(filter)
+        assert.equal(await evaluate(`document.querySelector('${search} input').getAttribute('aria-label')`), '搜索章节')
+        assert.equal(await evaluate(`document.querySelector('${chapterTab}').closest('[inert]') === null`), true)
+        const beforeClear = searchCalls().length
+        await click(`${search} button[aria-label="清空搜索"]`)
+        await evaluateUntil(`document.querySelector('${header} h1').textContent === '搜索' && !document.querySelector('${searchChapter}')`, 'Clearing the filter did not reset the results')
+        assert.equal(searchCalls().length, beforeClear)
+      }
     })
 
     await t.test('legacy search restores a manual size, clamps old pages, and resets on submit, type change or clear', async () => {

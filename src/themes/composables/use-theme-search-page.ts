@@ -41,9 +41,9 @@ export function useThemeSearchPage() {
   const loading = ref(Boolean(keyword.value))
   const searched = ref(Boolean(keyword.value))
   const listRef = ref<HTMLElement | null>(null)
-  const searchBar = ref<HTMLElement | null>(null)
+  const listStart = ref<HTMLElement | null>(null)
   const { autoPageSize, measurementReady } = useAutoPageSize(listRef, {
-    kind: tab, layoutHeader: searchBar, useItemEstimate: true,
+    kind: tab, layoutHeader: listStart, useItemEstimate: true, useLayoutViewport: true,
   })
   const { pageSizes, defaultPageSize } = usePageSize(tab, autoPageSize)
   const { goRead } = useGoRead({ withPageJump: true })
@@ -146,7 +146,7 @@ export function useThemeSearchPage() {
   watch([tab, orderBy], ([kind], [previousKind]) => {
     if (kind !== previousKind) {
       followsAutomaticPageSize = true
-      submitSearch()
+      void load({ page: 1, pageSize: 0 })
     } else if (batchKeyword.value) {
       void load({ page: 1, pageSize: activePageSize.value })
     }
@@ -167,7 +167,7 @@ export function useThemeSearchPage() {
   onBeforeUnmount(() => { searchSequence++ })
 
   return {
-    tab, keyword, batchKeyword, list, page, count, loading, searched, listRef, searchBar,
+    tab, keyword, batchKeyword, list, page, count, loading, searched, listRef, listStart,
     activePageSize, pageSizes, defaultPageSize, batch, submitSearch, page_change,
     refreshBatch, go_manga, go_read: goRead,
   }

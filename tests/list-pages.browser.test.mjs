@@ -474,7 +474,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         await delay(400)
         assert.equal(calls('collect-manga').length - mangaStart, 1, name + ' manga requests')
         assert.equal(calls('image/cover/manga/1').length, 1, name + ' manga cover cache')
-        await click('.collect-tabs .t-tab:nth-child(2)')
+        await click('.collect-tabs button:last-child')
         await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item .t-cover[style*=blob]"))', 'Chapter collection covers did not render')
         await delay(400)
         assert.equal(calls('collect-chapter').length - chapterStart, 1, name + ' chapter requests')
@@ -512,8 +512,9 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         const sort = `${header} button[aria-label="排序"]`
         const batch = `${header} .batch-toolbar-trigger button`
         const select = '.collect-page select[aria-label="收藏排序方式"]'
-        const mangaTab = `${header} .collect-tabs .t-tab:first-child`
-        const chapterTab = `${header} .collect-tabs .t-tab:last-child`
+        const tabs = `${mobile ? header : '.collect-page .list-page-secondary'} .collect-tabs`
+        const mangaTab = `${tabs} button:first-child`
+        const chapterTab = `${tabs} button:last-child`
         const prefix = `.s${theme.toLowerCase()}`
         const topbarSort = `${prefix}-topbar ${prefix}-sort-btn`
         const topbarOptions = `${prefix}-sort-dropdown ${prefix}-sort-item`
@@ -538,6 +539,16 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
 
         await evaluateUntil(`Boolean(document.querySelector('.collect-page--${theme.toLowerCase()} .collect-card'))`, `${theme} collection did not load`)
         assert.ok(await tabsVisible())
+        if (!mobile) {
+          assert.ok(await evaluate(`(() => {
+            const toolbar = document.querySelector('${header}')
+            const selector = document.querySelector('${tabs} .t-segmented-tabs')
+            return !toolbar.contains(selector)
+              && getComputedStyle(toolbar).backgroundColor === 'rgba(0, 0, 0, 0)'
+              && selector.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom >= 8
+          })()`), 'Desktop collection tabs should sit below a transparent toolbar with spacing')
+          assert.equal(await evaluate(`document.querySelector('${mangaTab}').getAttribute('aria-pressed')`), 'true')
+        }
         if (hasDesktopSort) {
           await selectTopbarSort('名称 Z-A', '章节更新时间', '章节号')
         } else {
@@ -555,6 +566,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         assert.equal(await evaluate('document.querySelectorAll(".collect-grid [data-batch-selected=true]").length'), 1)
         await click(chapterTab)
         await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item"))', 'Chapters could not be opened from selection mode')
+        if (!mobile) assert.equal(await evaluate(`document.querySelector('${chapterTab}').getAttribute('aria-pressed')`), 'true')
         assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
         assert.equal(await evaluate('document.querySelectorAll(".collect-page [data-batch-selected=true]").length'), 0)
 
