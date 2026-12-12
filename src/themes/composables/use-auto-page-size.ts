@@ -25,8 +25,35 @@ export interface AutoPageSizeOptions {
 	estimatedItemHeight?: MaybeRefOrGetter<number>
 	/** Height reserved for a manga card's title and metadata below its cover, in rem. */
 	mangaDetailsHeight?: number
+	/** Use the estimate until there is a rendered card to measure. */
+	preferMeasuredRowHeight?: boolean
 	maxPageSize?: number
+	onMeasure?: (measurement: AutoPageSizeMeasurement) => void
 }
+
+export type AutoPageSizeMeasurement =
+	| { mode: 'fixed'; pageSize: number }
+	| {
+		mode: 'auto'
+		viewportHeight: number
+		layoutTop: number
+		layoutBottom: number
+		layoutHeight: number
+		listWidth: number
+		cardWidth: number
+		columns: number
+		rowGap: number
+		estimatedRowHeight: number
+		measuredRowHeight: number
+		rowHeight: number
+		navHeight: number
+		pagerReserve: number
+		usableHeight: number
+		rows: number
+		calculatedPageSize: number
+		pageSize: number
+		maxPageSize: number
+	}
 
 const MOBILE_NAV_SELECTOR = [
 	'.sa-mobile-nav-bar',
@@ -43,11 +70,10 @@ function currentKind(kind: MaybeRefOrGetter<PageSizeKind> | undefined): PageSize
 	return kind ? toValue(kind) : 'chapter'
 }
 
-function hasFixedPreference(kind: PageSizeKind) {
-	const value = kind === 'manga'
+function fixedPageSize(kind: PageSizeKind) {
+	return Number(kind === 'manga'
 		? preferencesStore.mangaPageSize
-		: preferencesStore.chapterPageSize
-	return Number(value) > 0
+		: preferencesStore.chapterPageSize)
 }
 
 function findScrollPort(element: HTMLElement): HTMLElement | null {
@@ -151,7 +177,8 @@ export function useAutoPageSize(
 	let mutationObserver: MutationObserver | null = null
 	let observedScrollPort: HTMLElement | null = null
 	let timer = 0
-	let largestItemHeight = 0
+	let largestEstimatedHeight = 0
+	let largestMeasuredHeight = 0
 	let measuredWidth = 0
 
 	function disconnectObservers() {
@@ -164,9 +191,11 @@ export function useAutoPageSize(
 
 	function measure() {
 		const kind = currentKind(options.kind)
-		if (hasFixedPreference(kind)) {
+		const preferredPageSize = fixedPageSize(kind)
+		if (preferredPageSize > 0) {
 			autoPageSize.value = 0
 			measurementReady.value = true
+			options.onMeasure?.({ mode: 'fixed', pageSize: preferredPageSize })
 			return
 		}
 
@@ -189,7 +218,8 @@ export function useAutoPageSize(
 		// Card height changes with its width. Do not retain a measurement from a
 		// previous column layout after the container width changes.
 		if (Math.abs(elementWidth - measuredWidth) > 1) {
-			largestItemHeight = 0
+			largestEstimatedHeight = 0
+			largestMeasuredHeight = 0
 			measuredWidth = elementWidth
 		}
 
@@ -212,10 +242,14 @@ export function useAutoPageSize(
 		const mangaDetailsHeight = options.mangaDetailsHeight === undefined
 			? 82
 			: options.mangaDetailsHeight * rootFontSize
-		const safeHeight = kind === 'manga'
-			? Math.max(renderedHeight, renderedWidth * 4 / 3 + mangaDetailsHeight)
-			: Math.max(renderedHeight, fallbackItemHeight)
-		largestItemHeight = Math.max(largestItemHeight, safeHeight)
+		const estimatedRowHeight = kind === 'manga' ? renderedWidth * 4 / 3 + mangaDetailsHeight : fallbackItemHeight
+		largestEstimatedHeight = Math.max(largestEstimatedHeight, estimatedRowHeight)
+		largestMeasuredHeight = Math.max(largestMeasuredHeight, renderedHeight)
+		// Keep the largest real row at this width across loads so a short or empty page
+		// cannot shrink the row height and trigger alternating page sizes.
+		const rowHeight = options.preferMeasuredRowHeight && largestMeasuredHeight > 0
+			? largestMeasuredHeight
+			: Math.max(largestEstimatedHeight, largestMeasuredHeight)
 
 		const scrollPort = findScrollPort(element)
 		const viewportBottom = options.useLayoutViewport
@@ -229,30 +263,28 @@ export function useAutoPageSize(
 		const layoutBottom = Math.min(viewportBottom, scrollPortRect?.bottom || viewportBottom)
 		const layoutHeight = Math.max(0, layoutBottom - layoutTop)
 		const configuredReserve = Number(toValue(options.bottomReserve))
-		const bottomReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
+		const pagerReserve = Number.isFinite(configuredReserve) && configuredReserve >= 0
 			? configuredReserve
 			: rootFontSize * 10
-		const usableHeight = Math.max(
-			largestItemHeight,
-			layoutHeight - bottomReserve - visibleMobileNavHeight(),
-		)
-		const rows = Math.max(
-			1,
-			Math.floor((usableHeight + rowGap) / (largestItemHeight + rowGap)),
-		)
-		const maximum = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
-		const nextSize = Math.min(maximum, Math.max(columns, columns * rows))
+		const navHeight = visibleMobileNavHeight()
+		const usableHeight = Math.max(0, layoutHeight - pagerReserve - navHeight)
+		const rows = Math.max(1, Math.floor((usableHeight + rowGap) / (rowHeight + rowGap)))
+		const maxPageSize = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
+		const calculatedPageSize = Math.min(maxPageSize, columns * rows)
 
 		// 容器高度会随“本页实际渲染条数”变化。容量在 N / N-1 之间来回抖动时
 		// 会触发无限重载（收藏页章节 Tab 实测为 3/4 循环）；相差 1 不改变可见
 		// 行数，保持原容量即可。
-		if (!options.useItemEstimate && autoPageSize.value > 0 && Math.abs(nextSize - autoPageSize.value) <= 1) {
-			measurementReady.value = true
-			return
-		}
-
-		if (nextSize !== autoPageSize.value) autoPageSize.value = nextSize
+		const keepPreviousSize = !options.useItemEstimate && autoPageSize.value > 0
+			&& Math.abs(calculatedPageSize - autoPageSize.value) <= 1
+		if (!keepPreviousSize) autoPageSize.value = calculatedPageSize
 		measurementReady.value = true
+		options.onMeasure?.({
+			mode: 'auto', viewportHeight: viewportBottom, layoutTop, layoutBottom, layoutHeight,
+			listWidth: elementWidth, cardWidth: renderedWidth, columns, rowGap, estimatedRowHeight,
+			measuredRowHeight: largestMeasuredHeight, rowHeight, navHeight, pagerReserve, usableHeight,
+			rows, calculatedPageSize, pageSize: autoPageSize.value, maxPageSize,
+		})
 	}
 
 	function scheduleMeasure(delay = 80) {
@@ -297,7 +329,8 @@ export function useAutoPageSize(
 			Number(toValue(options.estimatedItemHeight)),
 		],
 		() => {
-			largestItemHeight = 0
+			largestEstimatedHeight = 0
+			largestMeasuredHeight = 0
 			measurementReady.value = false
 			scheduleMeasure(0)
 		},

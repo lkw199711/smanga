@@ -49,7 +49,7 @@ const getOutputDir = (env: EnvVariables): string => {
   }
 };
 
-export default defineConfig(({mode}): UserConfig => {
+export default defineConfig(({command, mode}): UserConfig => {
   // 将mode参数传递给getEnvAndVersion函数
   const env = getEnvAndVersion(mode);
   const isProduction = mode === 'production';
@@ -69,6 +69,7 @@ export default defineConfig(({mode}): UserConfig => {
   return {
     // 基础路径
     base: '/',
+    esbuild: command === 'build' ? {drop: ['console']} : undefined,
     // 输出目录
     build: {
       outDir: getOutputDir(env),

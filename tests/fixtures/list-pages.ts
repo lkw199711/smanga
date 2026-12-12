@@ -94,12 +94,12 @@ Object.assign(window, {
     await router.push(theme === 'Legacy' ? '/tag-list' : '/t/tags')
     current.value = 'route'
   },
-  async showMangaRoute(theme: ShellTheme, mobile: boolean, admin = true) {
+  async showMangaRoute(theme: ShellTheme, mobile: boolean, admin = true, mediaId = 1) {
     preferencesStore.setShellTheme(theme)
     config.isMobile = mobile
     useSessionStore().role = admin ? 'admin' : 'user'
     userConfig.order = 'updateTimeDesc'
-    await router.push('/t/media/1')
+    await router.push(`/t/media/${mediaId}`)
     current.value = 'route'
   },
   backFromDetail() {

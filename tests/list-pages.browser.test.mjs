@@ -633,6 +633,38 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await click('.sd-mobile-header button[aria-controls]')
       assert.equal(await evaluate('document.querySelector(".manga-list-panel").getBoundingClientRect().width'), 320)
     })
+    await t.test('manga pagination uses measured rows and explains the three-row threshold', async () => {
+      await evaluate(`(() => {
+        const originalInfo = console.info
+        window.mangaCapacityLogs = []
+        console.info = (label, details) => {
+          originalInfo.call(console, label, details)
+          if (String(label).startsWith('[漫画列表容量]')) window.mangaCapacityLogs.push(details)
+        }
+        window.restoreMangaConsole = () => { console.info = originalInfo }
+      })()`)
+      try {
+        await viewport(390, 680)
+        await evaluate("window.showMangaRoute('A', true, true, 2)")
+        const logs = 'window.mangaCapacityLogs.filter(item => item["媒体库 ID"] === 2)'
+        await evaluateUntil(`${logs}.some(item => item['可容纳行数'] === 2 && item['实测最大行高(px)'] > 0)`, 'Two measured rows were not logged')
+        const twoRows = await evaluate(`${logs}.at(-1)`)
+        assert.ok(twoRows['距离三行还差(px)'] > 0)
+
+        await viewport(390, 815)
+        await evaluateUntil(`document.querySelectorAll('.ta-manga-list .t-manga-card').length === 9 && ${logs}.at(-1)?.['请求每页条数'] === 9`, 'The taller viewport did not load three measured rows')
+        const threeRows = await evaluate(`${logs}.at(-1)`)
+        assert.equal(threeRows['一行列数'], 3)
+        assert.equal(threeRows['可容纳行数'], 3)
+        assert.equal(threeRows['行高来源'], '已渲染卡片')
+        assert.equal(threeRows['距离三行还差(px)'], 0)
+        assert.ok(threeRows['预估行高(px)'] * 3 + threeRows['行间距(px)'] * 2 > threeRows['可用于卡片的高度(px)'])
+        assert.equal(calls('manga').findLast(call => call.mediaId === '2').pageSize, '9')
+        t.diagnostic(`390×815: ${threeRows['可用于卡片的高度(px)']}px available, ${threeRows['三行需要(px)']}px needed for three measured rows`)
+      } finally {
+        await evaluate('window.restoreMangaConsole()')
+      }
+    })
   } catch (error) {
     t.diagnostic(String(error.stack || error))
     throw error

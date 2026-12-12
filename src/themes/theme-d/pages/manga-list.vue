@@ -77,13 +77,12 @@ import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-ba
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import mangaApi from '@/api/manga'
-import { config, userConfig } from '@/store'
+import { userConfig } from '@/store'
 import TMangaCard from '@/themes/components/manga-card.vue'
 import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
 import { openThemeContextMenu } from '@/themes/context-menu'
-import { useAutoPageSize, useThemeListPagination } from '@/themes/composables'
-import { themeListKeys } from '@/themes/stores/list-state'
+import { useMangaListPagination } from '@/themes/composables/use-manga-list-pagination'
 
 const route = useRoute()
 const router = useRouter()
@@ -92,18 +91,7 @@ const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
 const gridStart = ref<HTMLElement | null>(null)
 const mediaName = ref('')
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, {
-  kind: 'manga',
-  layoutHeader: gridStart,
-  mangaDetailsHeight: 6.4,
-  bottomReserve: () => config.isMobile ? 36 : undefined,
-  useLayoutViewport: true,
-})
-const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
-  computed(() => themeListKeys.manga(mediaId.value)),
-  'manga',
-  autoPageSize,
-)
+const { page, pageSize, pageSizes, setPage, measurementReady } = useMangaListPagination(mediaId, gridRef, gridStart)
 const total = ref(0)
 const keyword = ref('')
 const appliedKeyword = ref('')
