@@ -3,7 +3,11 @@ const useSearchStore = defineStore('collect', {
     state: () => ({
         searchText: '',
         searchType: 'manga',
-        collectType: 'manga',
+        collectType: 'manga' as 'manga' | 'chapter',
+        positions: {
+            manga: { page: 1, pageSize: 0 },
+            chapter: { page: 1, pageSize: 0 },
+        },
     }),
     getters: {},
     actions: {},

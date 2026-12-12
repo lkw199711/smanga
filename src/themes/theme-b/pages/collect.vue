@@ -1,8 +1,10 @@
 <template>
   <div class="tb-page">
-    <div class="tb-page-head"><h1>收藏</h1></div>
+    <div ref="headerRef">
+      <div class="tb-page-head"><h1>收藏</h1></div>
 
-    <t-tabs-switcher v-model="tab" variant="B" :tabs="[{label:'漫画',value:'manga',count},{label:'章节',value:'chapter',count}]" />
+      <t-tabs-switcher v-model="tab" variant="B" :tabs="[{label:'漫画',value:'manga',count},{label:'章节',value:'chapter',count}]" />
+    </div>
 
     <BatchToolbar :batch="batch" kind="collect" :rows="list" :scope="tab" :disabled="loading" :refresh="refreshBatch" />
     <div class="touch-dom">
@@ -50,6 +52,7 @@ import { useListPage, useGoRead, useCollectionListSync } from '@/themes/composab
 
 const router = useRouter()
 const tab = ref<'manga' | 'chapter'>('manga')
+const headerRef = ref<HTMLElement | null>(null)
 const listRef = ref<HTMLElement | null>(null)
 const orderBy = computed(() => (tab.value === 'manga' ? userConfig.order : userConfig.chapterOrder))
 
@@ -57,6 +60,8 @@ const { goRead } = useGoRead()
 const { page, pageSize, list, count, loading, pageSizes, pageChange } = useListPage<any>({
   kind: computed(() => (tab.value === 'manga' ? 'manga' : 'chapter')),
   container: listRef,
+  layoutHeader: headerRef,
+  useItemEstimate: true,
   resetDeps: [() => tab.value, () => orderBy.value],
   loader: async ({ page, pageSize }) => {
     const res = await collectApi.get(tab.value, page, pageSize, orderBy.value)

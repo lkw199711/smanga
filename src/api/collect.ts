@@ -20,7 +20,7 @@ function notifyChapterCollectionChanged(chapterId: number, collected: boolean) {
 
 const collectApi = {
 	async get_all() {
-		const http = await ajax.get('collect');
+		const http = await ajax.get('collect', { params: { summary: true } });
 		return http.data;
 	},
 

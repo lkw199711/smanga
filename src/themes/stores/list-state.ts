@@ -50,10 +50,14 @@ export const themeListKeys = {
 export const useThemeListStateStore = defineStore('theme-list-state', {
 	state: () => ({
 		positions: {} as Record<string, ThemeListPosition>,
+		tagFilter: { tagIds: [] as number[], orderBy: '' },
 		search: emptySearch(),
 	}),
 
 	actions: {
+		setTagFilter(tagIds: number[], orderBy: string) {
+			this.tagFilter = { tagIds: [...tagIds], orderBy }
+		},
 		saveSearch(search: ThemeSearchState) {
 			this.search = search
 		},
@@ -96,6 +100,7 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 
 		clear() {
 			this.positions = {}
+			this.setTagFilter([], '')
 			this.resetSearch()
 		},
 	},
