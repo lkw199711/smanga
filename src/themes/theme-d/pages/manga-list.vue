@@ -14,36 +14,34 @@
       :refresh="refreshBatch"
       @search="search"
     >
-      <template #filter="{ submitSearch, clearKeyword }">
-        <div class="td-filter-panel">
-          <div class="td-search">
-            <svg class="td-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input
-              class="td-search-input"
-              aria-label="搜索漫画名称"
-              enterkeyhint="search"
-              type="text"
-              v-model="keyword"
-              placeholder="搜索漫画名称"
-              @keydown.enter="submitSearch"
-            />
-            <button v-if="keyword" class="td-search-clear" @click="clearKeyword" type="button" aria-label="清空">×</button>
-          </div>
-
-          <!-- 排序 chips -->
-          <div class="td-sort-chips">
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.value"
-              class="td-sort-chip"
-              :class="{ 'is-active': order === opt.value }"
-              type="button"
-              @click="setOrder(opt.value)"
-            >{{ opt.label }}</button>
-          </div>
+      <template #search="{ submitSearch, clearKeyword }">
+        <div class="td-search">
+          <svg class="td-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input
+            class="td-search-input"
+            aria-label="搜索漫画名称"
+            enterkeyhint="search"
+            type="text"
+            v-model="keyword"
+            placeholder="搜索漫画名称"
+            @keydown.enter="submitSearch"
+          />
+          <button v-if="keyword" class="td-search-clear" @click="clearKeyword" type="button" aria-label="清空">×</button>
+        </div>
+      </template>
+      <template #sort>
+        <div class="td-sort-chips">
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.value"
+            class="td-sort-chip"
+            :class="{ 'is-active': order === opt.value }"
+            type="button"
+            @click="setOrder(opt.value)"
+          >{{ opt.label }}</button>
         </div>
       </template>
 
@@ -201,7 +199,6 @@ function loadBatchPage(nextPage: number) {
 :global(.td-filter-toggle.is-open) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
 :global(.td-filter-dot) { position: absolute; top: 0.3rem; right: 0.4rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #ef4444; }
 
-.td-filter-panel { display: flex; flex-direction: column; gap: 1rem; }
 
 .td-search { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1rem; border: 1px solid var(--border); background: var(--bg2); border-radius: 999px; transition: border-color .2s; }
 .td-search:focus-within { border-color: var(--accent); }

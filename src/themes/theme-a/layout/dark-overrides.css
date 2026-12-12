@@ -631,35 +631,35 @@
 	color: var(--sa-text-3);
 }
 
-.sa-dark .ta-manga-list .ta-search {
+.sa-dark .manga-list-header .ta-search {
 	background: var(--sa-bg-elev) !important;
 	border-color: transparent !important;
 }
-.sa-dark .ta-manga-list .ta-search:focus-within,
-.sa-dark .ta-manga-list .ta-search.is-active {
+.sa-dark .manga-list-header .ta-search:focus-within,
+.sa-dark .manga-list-header .ta-search.is-active {
 	background: var(--sa-card) !important;
 	border-color: var(--sa-primary) !important;
 	box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25) !important;
 }
-.sa-dark .ta-manga-list .ta-search-icon {
+.sa-dark .manga-list-header .ta-search-icon {
 	color: var(--sa-text-3) !important;
 }
-.sa-dark .ta-manga-list .ta-search-input {
+.sa-dark .manga-list-header .ta-search-input {
 	color: var(--sa-text) !important;
 	background: transparent !important;
 }
-.sa-dark .ta-manga-list .ta-search-input::placeholder {
+.sa-dark .manga-list-header .ta-search-input::placeholder {
 	color: var(--sa-text-3) !important;
 }
-.sa-dark .ta-manga-list .ta-search-clear {
+.sa-dark .manga-list-header .ta-search-clear {
 	background: var(--sa-bg-hover) !important;
 	color: var(--sa-text-2) !important;
 }
-.sa-dark .ta-manga-list .ta-search-clear:hover {
+.sa-dark .manga-list-header .ta-search-clear:hover {
 	background: var(--sa-border) !important;
 	color: var(--sa-text) !important;
 }
-.sa-dark .ta-manga-list .ta-search-submit {
+.sa-dark .manga-list-header .ta-search-submit {
 	background: var(--sa-primary) !important;
 	color: #fff !important;
 }

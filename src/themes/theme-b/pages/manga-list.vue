@@ -14,47 +14,46 @@
       :refresh="refreshBatch"
       @search="search"
     >
-      <template #filter="{ submitSearch, clearKeyword }">
-        <div class="tb-toolbar-controls">
-          <div class="tb-search" :class="{ 'is-active': keyword }">
-            <span class="tb-search-icon" aria-hidden="true">🔍</span>
-            <input
-              v-model="keyword"
-              class="tb-search-input"
-              aria-label="搜索漫画名称"
-              enterkeyhint="search"
-              :placeholder="`搜索${mediaName || '漫画'}...`"
-              @keydown.enter="submitSearch"
-            />
-            <button
-              v-if="keyword"
-              class="tb-search-clear"
-              title="清空"
-              aria-label="清空搜索"
-              @click="clearKeyword"
-            >×</button>
-            <button
-              class="tb-search-submit"
-              title="搜索"
-              aria-label="搜索"
-              @click="submitSearch"
-            >搜索</button>
-          </div>
-
-          <div class="tb-sort-chips" role="tablist" aria-label="排序方式">
-            <button
-              v-for="opt in sortOptions"
-              :key="opt.value"
-              class="tb-sort-chip"
-              :class="{ active: order === opt.value }"
-              role="tab"
-              :aria-selected="order === opt.value"
-              @click="setOrder(opt.value)"
-            >
-              <span class="tb-sort-chip-icon" aria-hidden="true">{{ opt.icon }}</span>
-              <span>{{ opt.label }}</span>
-            </button>
-          </div>
+      <template #search="{ submitSearch, clearKeyword }">
+        <div class="tb-search" :class="{ 'is-active': keyword }">
+          <span class="tb-search-icon" aria-hidden="true">🔍</span>
+          <input
+            v-model="keyword"
+            class="tb-search-input"
+            aria-label="搜索漫画名称"
+            enterkeyhint="search"
+            :placeholder="`搜索${mediaName || '漫画'}...`"
+            @keydown.enter="submitSearch"
+          />
+          <button
+            v-if="keyword"
+            class="tb-search-clear"
+            title="清空"
+            aria-label="清空搜索"
+            @click="clearKeyword"
+          >×</button>
+          <button
+            class="tb-search-submit"
+            title="搜索"
+            aria-label="搜索"
+            @click="submitSearch"
+          >搜索</button>
+        </div>
+      </template>
+      <template #sort>
+        <div class="tb-sort-chips" role="tablist" aria-label="排序方式">
+          <button
+            v-for="opt in sortOptions"
+            :key="opt.value"
+            class="tb-sort-chip"
+            :class="{ active: order === opt.value }"
+            role="tab"
+            :aria-selected="order === opt.value"
+            @click="setOrder(opt.value)"
+          >
+            <span class="tb-sort-chip-icon" aria-hidden="true">{{ opt.icon }}</span>
+            <span>{{ opt.label }}</span>
+          </button>
         </div>
       </template>
 
@@ -253,11 +252,6 @@ function loadBatchPage(nextPage: number) {
   box-shadow: 0 0 0 2px #fff;
 }
 
-.tb-toolbar-controls {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
 
 .tb-search {
   display: flex;

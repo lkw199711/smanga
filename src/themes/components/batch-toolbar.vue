@@ -128,7 +128,7 @@ const allPage = computed(() => pageIds.value.length > 0 && pageIds.value.every((
 const selectPageLabel = computed(() => hasPanel.value
   ? (allPage.value ? '取消本页' : '全选本页')
   : (allPage.value ? '取消全选当前页' : '全选当前页'))
-const modeLabel = computed(() => props.batch.active.value ? '退出多选' : '多选')
+const modeLabel = computed(() => props.batch.active.value ? '退出' : '多选')
 const actionsDisabled = computed(() => !count.value || props.batch.locked.value)
 const deleteLabel = computed(() => labels[props.kind][0])
 const targetLabel = computed(() => labels[props.kind][1])

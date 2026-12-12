@@ -475,14 +475,27 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       }
     })
     await t.test('mobile manga lists keep two rows and lock out the menu and filters during batch selection', async () => {
+      const panelLayout = selector => evaluate(`(() => {
+        const panel = document.querySelector('.manga-list-panel').getBoundingClientRect()
+        const content = document.querySelector('${selector}').getBoundingClientRect()
+        const nav = document.querySelector('[class$="-mobile-nav-bar"]')
+        return { bottom: panel.bottom, spacing: panel.height - content.height, navOpacity: getComputedStyle(nav).opacity }
+      })()`)
       for (const theme of ['A', 'B', 'D']) {
         await viewport(360, 640)
         await evaluate(`window.showMangaRoute('${theme}', true)`)
         const header = `.s${theme.toLowerCase()}-mobile-header`
         const filter = `${header} button[aria-controls]`
+        const searchHeader = `${header} .manga-list-header-search`
+        const filterExit = `${searchHeader} > button`
         const menu = `${header} button[aria-label="菜单"]`
         const drawer = `.s${theme.toLowerCase()}-mobile-sidebar-backdrop`
         const batch = `${header} .batch-toolbar-trigger button`
+        const filterAppearance = selector => evaluate(`(() => {
+          const button = document.querySelector('${selector}')
+          const style = getComputedStyle(button)
+          return [style.backgroundColor, style.borderColor, style.borderRadius, style.color, style.padding, button.firstElementChild.outerHTML]
+        })()`)
         const selection = `${header} .manga-list-header-selection`
         const cards = `.manga-list-controls .t-manga-card--${theme}`
         await evaluateUntil(`document.querySelector('${header} h1')?.textContent.trim() === 'A library with a long name'`, `${theme} list did not load`)
@@ -501,15 +514,26 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         assert.equal(await evaluate('document.querySelectorAll(".manga-list-controls .manga-list-header").length'), 0)
         const before = calls('manga').length
         await click(filter)
-        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-label')`), '退出筛选')
-        assert.equal(await evaluate(`document.querySelector('${filter} .manga-list-filter-label').innerText`), '退出筛选')
-        assert.ok(await evaluate(`document.querySelector('${filter} .manga-list-filter-label').offsetWidth > 0`))
-        assert.equal(await evaluate('document.querySelector(".manga-list-panel").getBoundingClientRect().bottom'), 680)
+        await evaluateUntil(`new DOMMatrix(getComputedStyle(document.querySelector('${searchHeader}')).transform).m41 === 0`, 'The search field did not slide into the header')
+        assert.equal(await evaluate(`document.querySelector('${filterExit}').lastElementChild.innerText`), '退出')
+        assert.deepEqual(await filterAppearance(filterExit), await filterAppearance(filter), 'Opening and exiting filters should use the same button style')
+        const filterPanel = await panelLayout('.manga-list-filter')
+        assert.equal(filterPanel.bottom, 680)
+        assert.ok(filterPanel.spacing <= 10, `Sorting panel has too much vertical spacing: ${filterPanel.spacing}px`)
+        assert.equal(filterPanel.navOpacity, '0')
         const themeClass = `t${theme.toLowerCase()}`
-        const search = `.manga-list-filter .${themeClass}-search`
+        const search = `${searchHeader} .${themeClass}-search`
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('${search}')).borderRadius`), '999px')
+        assert.equal(await evaluate('document.querySelector(".manga-list-filter input")'), null)
         assert.equal(await evaluate(`Boolean(document.querySelector('.manga-list-filter .${themeClass}-sort-chip'))`), true)
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('${batch}')).borderRadius`), '999px')
+        await click(batch)
+        await click(menu)
+        assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
+        assert.equal(await evaluate(`Boolean(document.querySelector('${drawer}'))`), false)
+        await click(filterExit)
+        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('[class$="-mobile-nav-bar"]')).opacity`), '1')
         await click(batch)
         assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
         await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '1'`, 'Selection controls did not slide into the header')
@@ -520,6 +544,10 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         assert.ok(await evaluate(`document.querySelector('${filter}').disabled && document.querySelector('${menu}').disabled`))
         assert.equal(await evaluate('document.querySelector(".manga-list-panel .batch-toolbar-selection")'), null)
         assert.equal(await evaluate('document.querySelectorAll(".batch-toolbar-panel button").length'), 4)
+        const batchPanel = await panelLayout('.batch-toolbar-panel')
+        assert.equal(batchPanel.bottom, 680)
+        assert.ok(batchPanel.spacing <= 10, `Batch panel has too much vertical spacing: ${batchPanel.spacing}px`)
+        assert.equal(batchPanel.navOpacity, '0')
         await click(`${selection} .batch-toolbar-selection button`)
         assert.equal(await evaluate('document.querySelectorAll("[data-batch-selected=true]").length'), 6)
         await click(filter)
@@ -544,6 +572,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
 
         await click(batch)
         await evaluateUntil(`!document.querySelector('${filter}').disabled && !document.querySelector('${menu}').disabled`, 'Header actions did not return after leaving batch mode')
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('[class$="-mobile-nav-bar"]')).opacity`), '1')
         await click(menu)
         await evaluateUntil(`Boolean(document.querySelector('${drawer}'))`, 'The menu could not open after leaving batch mode')
         await click(drawer)
@@ -552,6 +581,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         await evaluate(`document.querySelector('${search} input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
         await evaluateUntil(`document.querySelectorAll('${cards}').length === 1`, 'Search did not render its result')
         assert.deepEqual([calls('manga').at(-1).page, calls('manga').at(-1).keyWord], ['1', 'Volume 1'])
+        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
         assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
       }
     })
@@ -562,6 +592,13 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       const toggle = '.sa-mobile-header .batch-toolbar-trigger button'
       const selection = '.sa-mobile-header .manga-list-header-selection'
       await evaluateUntil(`Boolean(document.querySelector('${toggle}'))`, 'Batch toggle did not load')
+      await click('.sa-mobile-header button[aria-controls]')
+      await change('.sa-mobile-header .ta-search-input', 'Volume')
+      const exitFilter = '.sa-mobile-header .manga-list-header-search > button'
+      await evaluateUntil(`document.querySelector('${exitFilter}').getBoundingClientRect().right <= innerWidth`, 'The filter exit should slide into the 320px header')
+      const searchWidth = await evaluate('document.querySelector(".sa-mobile-header .ta-search-input").getBoundingClientRect().width')
+      assert.ok(searchWidth >= 100, `The search field should fit on a 320px screen. Measured ${searchWidth}px`)
+      await click(exitFilter)
       await click(toggle)
       await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '1'`, 'Selection controls did not slide into view')
       const layout = await evaluate(`(() => {
@@ -574,7 +611,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       assert.equal(layout.actionRows, 1, 'Batch commands should fit on one bottom row')
       await click(`${selection} .batch-toolbar-marquee`)
       assert.equal(await evaluate('document.body.classList.contains("batch-marquee-active")'), true)
-      assert.equal(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-label')`), '退出多选')
+      assert.equal(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-label')`), '退出')
       await click(toggle)
       await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '0'`, 'Selection controls did not slide out')
       assert.equal(await evaluate('document.body.classList.contains("batch-marquee-active")'), false)
