@@ -7,22 +7,28 @@
 			:layout="pagerLayout" :total="props.count"
 			@size-change="size_change" @current-change="page_change" />
 
-		<div v-else class="media-pager__compact" aria-label="分页">
-			<button
-				type="button"
-				class="media-pager__button"
-				:disabled="currentPage <= 1"
-				aria-label="上一页"
-				@click="page_change(currentPage - 1)"
-			>上一页</button>
-			<span class="media-pager__status">{{ currentPage }} / {{ totalPages }}</span>
-			<button
-				type="button"
-				class="media-pager__button"
-				:disabled="currentPage >= totalPages"
-				aria-label="下一页"
-				@click="page_change(currentPage + 1)"
-			>下一页</button>
+		<div v-else class="media-pager__compact" role="group" :aria-label="$t('pagination.label')">
+			<div class="media-pager__steps">
+				<button type="button" class="media-pager__button" :disabled="currentPage <= 1"
+					:aria-label="$t('pagination.backBy', { count: pageStep })"
+					@click="compactPageChange(currentPage - pageStep)">«</button>
+				<button type="button" class="media-pager__button media-pager__adjacent" :disabled="currentPage <= 1"
+					@click="compactPageChange(currentPage - 1)">{{ $t('pagination.previous') }}</button>
+				<button type="button" class="media-pager__button media-pager__adjacent" :disabled="currentPage >= totalPages"
+					@click="compactPageChange(currentPage + 1)">{{ $t('pagination.next') }}</button>
+				<button type="button" class="media-pager__button" :disabled="currentPage >= totalPages"
+					:aria-label="$t('pagination.forwardBy', { count: pageStep })"
+					@click="compactPageChange(currentPage + pageStep)">»</button>
+			</div>
+			<form class="media-pager__jump" @submit.prevent="jumpToPage">
+				<input v-model="pageInput" class="media-pager__input" type="text" inputmode="numeric"
+					enterkeyhint="go" :aria-label="$t('pagination.pageNumber')" :disabled="totalPages <= 1" />
+				<span class="media-pager__status" :title="$t('pagination.total', { count: totalPages })"
+					:aria-label="$t('pagination.total', { count: totalPages })">/ {{ totalPages }}</span>
+				<button type="submit" class="media-pager__button" :disabled="totalPages <= 1">
+					{{ $t('pagination.jump') }}
+				</button>
+			</form>
 		</div>
 	</div>
 </template>
@@ -61,6 +67,8 @@ const pagerCount = computed(() => containerWidth.value < 960 ? 5 : 7)
 const pagerLayout = computed(() => containerWidth.value < 960
 	? 'sizes, prev, pager, next, jumper'
 	: 'total, sizes, prev, pager, next, jumper')
+const pageStep = 5
+const pageInput = ref('')
 let changingSize = false
 
 function size_change(size: number) {
@@ -82,6 +90,23 @@ function page_change(page = 1) {
 	const nextPage = Math.min(totalPages.value, Math.max(1, Math.floor(Number(page) || 1)))
 	emit('pageChange', nextPage, pageSize.value);
 }
+
+function compactPageChange(page: number) {
+	const target = Math.min(totalPages.value, Math.max(1, page))
+	pageInput.value = String(target)
+	if (target !== currentPage.value) page_change(target)
+}
+
+function jumpToPage() {
+	const input = pageInput.value.trim()
+	const page = Number(input)
+	if (!/^[+-]?\d+$/.test(input) || !Number.isFinite(page)) {
+		pageInput.value = String(currentPage.value)
+		return
+	}
+	compactPageChange(page)
+}
+
 function updateContainerWidth() {
 	const width = pagerElement.value?.clientWidth
 	if (width && width > 0) containerWidth.value = width
@@ -104,6 +129,9 @@ function syncPageSize() {
 
 watch(() => props.pageSizeConfig, syncPageSize, { deep: true });
 watch(() => props.pageSize, syncPageSize);
+watch([() => props.page, totalPages, pageSize, isCompact], () => {
+	pageInput.value = String(currentPage.value)
+}, { immediate: true });
 
 onMounted(() => {
 	syncPageSize()
@@ -137,21 +165,38 @@ onBeforeUnmount(() => {
 
 .media-pager__compact {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
-	gap: 1.2rem;
+	gap: 0.4rem 0.6rem;
 	min-width: 0;
 	color: var(--el-text-color-regular, #606266);
 	font-size: 1.3rem;
 }
 
+.media-pager__steps,
+.media-pager__jump {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	max-width: 100%;
+	margin: 0;
+}
+
+.media-pager__steps { flex-wrap: wrap; }
+
 .media-pager__status {
-	min-width: 6.8rem;
-	text-align: center;
+	min-width: 0;
+	max-width: 6rem;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	font-variant-numeric: tabular-nums;
 }
 
-.media-pager__button {
+.media-pager__button,
+.media-pager__input {
 	box-sizing: border-box;
 	height: 3.6rem;
 	border: 1px solid var(--el-border-color, #dcdfe6);
@@ -163,7 +208,22 @@ onBeforeUnmount(() => {
 
 .media-pager__button {
 	cursor: pointer;
-	padding: 0 1.2rem;
+	min-width: 3.6rem;
+	padding: 0 0.6rem;
+	white-space: nowrap;
+}
+
+.media-pager__adjacent {
+	min-width: 6.5rem;
+	padding-inline: 1.2rem;
+}
+
+.media-pager__input {
+	width: 4.2rem;
+	min-width: 0;
+	padding: 0 0.3rem;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
 }
 
 .media-pager__button:hover:not(:disabled) {
@@ -176,7 +236,8 @@ onBeforeUnmount(() => {
 	opacity: 0.45;
 }
 
-.media-pager__button:focus-visible {
+.media-pager__button:focus-visible,
+.media-pager__input:focus-visible {
 	outline: 2px solid var(--el-color-primary-light-5, #a0cfff);
 	outline-offset: 1px;
 }

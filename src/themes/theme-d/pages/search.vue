@@ -1,5 +1,6 @@
 <template>
-  <div class="td-search">
+  <div class="td-search"
+    v-list-swipe="{ page, pageSize: activePageSize || defaultPageSize, total: count, disabled: loading || !batchKeyword || keyword.trim() !== batchKeyword, pageChange: page_change }">
     <h2 class="td-page-title">搜索</h2>
     <t-tabs-switcher v-model="tab" variant="D" :tabs="[{label:'漫画',value:'manga',count},{label:'章节',value:'chapter',count}]" />
 

@@ -1,5 +1,6 @@
 <template>
-  <div class="ta-chapter-list">
+  <div class="ta-chapter-list"
+    v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
     <div class="ta-page-head">
       <div class="ta-head-left">
         <button class="ta-btn-back" @click="router.back()">← 返回</button>

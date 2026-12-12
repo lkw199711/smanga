@@ -1,5 +1,6 @@
 <template>
-  <div class="td-collect">
+  <div class="td-collect"
+    v-list-swipe="{ page, pageSize, total: count, disabled: loading, pageChange: pageChange }">
     <h2 class="td-page-title">收藏</h2>
 
     <t-tabs-switcher v-model="tab" variant="D" :tabs="[{label:'漫画',value:'manga',count},{label:'章节',value:'chapter',count}]" />
