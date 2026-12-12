@@ -228,6 +228,14 @@ export function useAutoPageSize(
 		const maximum = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
 		const nextSize = Math.min(maximum, Math.max(columns, columns * rows))
 
+		// 容器高度会随“本页实际渲染条数”变化。容量在 N / N-1 之间来回抖动时
+		// 会触发无限重载（收藏页章节 Tab 实测为 3/4 循环）；相差 1 不改变可见
+		// 行数，保持原容量即可。
+		if (autoPageSize.value > 0 && Math.abs(nextSize - autoPageSize.value) <= 1) {
+			measurementReady.value = true
+			return
+		}
+
 		if (nextSize !== autoPageSize.value) autoPageSize.value = nextSize
 		measurementReady.value = true
 	}

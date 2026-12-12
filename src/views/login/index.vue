@@ -90,6 +90,7 @@ import { useI18n } from 'vue-i18n';
 import loginApi from '@/api/login';
 import userApi from '@/api/account';
 import useBrowseStore from '@/store/browse';
+import { normalizeUserConfigPayload } from '@/utils/user-config';
 
 const router = useRouter();
 const userName = ref('');
@@ -152,15 +153,8 @@ async function do_login() {
 
 async function load_user_config() {
 	const res = await userApi.get_user_config();
-	let configValue = {} as any;
-
-	if (typeof res === 'string') {
-		configValue = JSON.parse(res);
-	} else if (typeof res === 'object') {
-		configValue = res;
-	} else {
-		return false;
-	}
+	const configValue = normalizeUserConfigPayload(res);
+	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig);

@@ -16,7 +16,7 @@ import { global_set_json, Cookies } from '@/utils';
 import { config, pageSizeConfig, userConfig } from '@/store';
 import { useRoute, useRouter } from 'vue-router';
 import languages from '@/store/language';
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, watch, watchEffect } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme } from '@/style/theme';
 import userApi from './api/account';
@@ -25,6 +25,7 @@ import useBrowseStore from './store/browse';
 import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
 import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
+import { normalizeUserConfigPayload } from '@/utils/user-config';
 import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
 
 
@@ -32,6 +33,12 @@ const route = useRoute();
 const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
+
+// 暗色主题同时标记在 html 上，供 teleport 到 body 的弹层/骨架屏继承暗色变量。
+watchEffect(() => {
+	const dark = preferencesStore.colorTheme === 'dark' || preferencesStore.themeDColor === 'dark';
+	document.documentElement.classList.toggle('smanga-dark-ui', dark);
+});
 
 const elLocale = computed(() => {
 	const index = userConfig.language;
@@ -140,15 +147,8 @@ function set_screen_type() {
 
 async function get_setting() {
 	const res = await userApi.get_user_config();
-	let configValue = {} as any;
-
-	if (typeof res === 'string') {
-		configValue = JSON.parse(res);
-	} else if (typeof res === 'object') {
-		configValue = res;
-	} else {
-		return false;
-	}
+	const configValue = normalizeUserConfigPayload(res);
+	if (!configValue) return false;
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig);
