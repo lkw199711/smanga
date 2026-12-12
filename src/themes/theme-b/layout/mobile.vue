@@ -2,12 +2,22 @@
 	<div class="style-b style-b-mobile" :class="{ 'tb-dark': isDarkMode }">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sb-mobile-header" :class="{ 'sb-mobile-header--with-actions': route.meta.mobileHeaderActions }">
-			<button class="sb-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
-			<div class="sb-mobile-title">
+		<header
+			class="sb-mobile-header"
+			:class="{
+				'sb-mobile-header--with-actions': route.meta.mobileHeaderActions,
+				'sb-mobile-header--full-actions': route.meta.mobileHeaderActions === 'full',
+			}"
+		>
+			<button v-if="route.meta.mobileHeaderActions !== 'full'" class="sb-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
+			<div v-if="route.meta.mobileHeaderActions !== 'full'" class="sb-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div
+				v-if="route.meta.mobileHeaderActions"
+				ref="mobileHeaderActions"
+				:class="{ 'sb-mobile-title': route.meta.mobileHeaderActions === 'full' }"
+			/>
 			<div v-else class="sb-header-actions">
 				<button
 					class="sb-header-icon-btn"
@@ -123,7 +133,7 @@ const { isDarkMode, toggleDarkMode } = useColorTheme()
 const showSidebar = ref(false)
 const router = useRouter()
 const route = useRoute()
-const mobileHeaderActions = provideMobileHeaderActions()
+const mobileHeaderActions = provideMobileHeaderActions(showSidebar)
 const listState = useThemeListStateStore()
 
 const manageMode = ref(false)
@@ -233,7 +243,11 @@ function onSidebarClick(e: MouseEvent) {
 	padding-inline: 0.8rem;
 }
 
-.sb-menu-toggle {
+.sb-mobile-header--full-actions {
+	padding-block: 0.8rem;
+}
+
+.sb-mobile-header :deep(.sb-menu-toggle) {
 	width: 4rem;
 	height: 4rem;
 	border: none;
@@ -243,7 +257,7 @@ function onSidebarClick(e: MouseEvent) {
 	border-radius: 1.2rem;
 }
 
-.sb-menu-toggle:active {
+.sb-mobile-header :deep(.sb-menu-toggle:active) {
 	background: rgba(255, 111, 163, 0.1);
 }
 

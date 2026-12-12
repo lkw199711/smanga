@@ -2,12 +2,22 @@
 	<div class="style-a style-a-mobile" :class="{ 'sa-dark': isDarkMode }">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sa-mobile-header" :class="{ 'sa-mobile-header--with-actions': route.meta.mobileHeaderActions }">
-			<button class="sa-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
-			<div class="sa-mobile-title">
+		<header
+			class="sa-mobile-header"
+			:class="{
+				'sa-mobile-header--with-actions': route.meta.mobileHeaderActions,
+				'sa-mobile-header--full-actions': route.meta.mobileHeaderActions === 'full',
+			}"
+		>
+			<button v-if="route.meta.mobileHeaderActions !== 'full'" class="sa-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
+			<div v-if="route.meta.mobileHeaderActions !== 'full'" class="sa-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div
+				v-if="route.meta.mobileHeaderActions"
+				ref="mobileHeaderActions"
+				:class="{ 'sa-mobile-title': route.meta.mobileHeaderActions === 'full' }"
+			/>
 			<div v-else class="sa-header-actions">
 				<button
 					class="sa-header-icon-btn"
@@ -172,7 +182,7 @@ const mobileAvatarBlobUrl = ref('')
 const sidebarMediaList = ref<any[]>([])
 const router = useRouter()
 const route = useRoute()
-const mobileHeaderActions = provideMobileHeaderActions()
+const mobileHeaderActions = provideMobileHeaderActions(showSidebar)
 const listState = useThemeListStateStore()
 const manageMode = ref(false)
 
@@ -274,6 +284,10 @@ onBeforeUnmount(() => {
 .sa-mobile-header--with-actions {
 	gap: 0.4rem;
 	padding-inline: 0.8rem;
+}
+
+.sa-mobile-header--full-actions {
+	padding-block: 0.8rem;
 }
 
 .sa-mobile-title {
@@ -381,7 +395,7 @@ onBeforeUnmount(() => {
 	background: #f3f4f6;
 }
 
-.sa-menu-toggle {
+.sa-mobile-header :deep(.sa-menu-toggle) {
 	width: 4rem;
 	height: 4rem;
 	border: none;
@@ -392,7 +406,7 @@ onBeforeUnmount(() => {
 	flex-shrink: 0;
 }
 
-.sa-menu-toggle:active {
+.sa-mobile-header :deep(.sa-menu-toggle:active) {
 	background: #f3f4f6;
 }
 

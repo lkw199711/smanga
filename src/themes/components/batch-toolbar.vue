@@ -1,28 +1,43 @@
 <template>
-  <div v-if="allowed && (batch.active.value || rows.length)" ref="toolbarRef" class="batch-toolbar" :class="{ 'is-touch': config.isMobile }">
-    <div v-if="batch.active.value" class="batch-toolbar-selection">
-      <span class="batch-toolbar-count" aria-live="polite">已选 {{ count }} 项</span>
-      <button type="button" :disabled="batch.locked.value || !pageIds.length" @click="batch.selectPage(kind, rows)">
-        {{ allPage ? '取消全选当前页' : '全选当前页' }}
-      </button>
-      <button type="button" :disabled="batch.locked.value || !count" @click="batch.selected.clear()">清空</button>
-      <button type="button" class="batch-toolbar-marquee" :disabled="batch.locked.value || disabled || !rows.length" :aria-pressed="marquee.armed.value"
-        :title="marquee.armed.value ? '退出框选，恢复滑动' : '在页面中拖出矩形，切换范围内项目的选中状态'" @click="marquee.toggle()">
-        {{ marquee.armed.value ? '退出框选' : '框选' }}
-      </button>
-      <span v-if="marquee.armed.value" class="batch-toolbar-hint">拖动切换范围内的选中状态</span>
-    </div>
-    <div v-if="batch.active.value" class="batch-toolbar-inline">
-      <button v-if="isManga" type="button" :disabled="actionsDisabled" @click="openTags">批量修改标签</button>
-      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
-      <button v-if="isManga" type="button" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
-      <button type="button" class="batch-toolbar-danger" :disabled="actionsDisabled" @click="openDelete">{{ deleteLabel }}</button>
-    </div>
-    <button type="button" :disabled="batch.locked.value || (!batch.active.value && disabled)" @click="toggleMode">{{ batch.active.value ? '退出多选' : '多选' }}</button>
+  <div
+    v-if="allowed && (batch.active.value || rows.length)"
+    ref="toolbarRef"
+    :class="hasPanel ? 'batch-toolbar-trigger' : ['batch-toolbar', { 'is-touch': config.isMobile }]"
+  >
+    <Teleport v-if="!hasPanel || selectionTarget" :to="selectionTarget" :disabled="!hasPanel">
+      <div v-if="hasPanel || batch.active.value" class="batch-toolbar-selection">
+        <span class="batch-toolbar-count" aria-live="polite">已选 {{ count }}<span class="batch-toolbar-count-unit"> 项</span></span>
+        <button type="button" :class="actionClass" :aria-label="allPage ? '取消全选当前页' : '全选当前页'"
+          :disabled="batch.locked.value || !pageIds.length" @click="batch.selectPage(kind, rows)">
+          {{ selectPageLabel }}
+        </button>
+        <button type="button" :class="actionClass" :disabled="batch.locked.value || !count" @click="batch.selected.clear()">清空</button>
+        <button type="button" class="batch-toolbar-marquee" :class="actionClass" :disabled="batch.locked.value || disabled || !rows.length" :aria-pressed="marquee.armed.value"
+          :aria-label="marquee.armed.value ? '退出框选' : '框选'"
+          :title="marquee.armed.value ? '退出框选，恢复滑动' : '在页面中拖出矩形，切换范围内项目的选中状态'" @click="marquee.toggle()">
+          {{ !hasPanel && marquee.armed.value ? '退出框选' : '框选' }}
+        </button>
+        <span v-if="!hasPanel && marquee.armed.value" class="batch-toolbar-hint">拖动切换范围内的选中状态</span>
+      </div>
+    </Teleport>
+    <Teleport v-if="!hasPanel || panelTarget" :to="panelTarget" :disabled="!hasPanel">
+      <div v-if="batch.active.value" class="batch-toolbar-inline" :class="{ 'batch-toolbar-panel': hasPanel }">
+        <button v-if="isManga" type="button" :class="actionClass" :disabled="actionsDisabled" @click="openTags">{{ hasPanel ? '修改标签' : '批量修改标签' }}</button>
+        <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
+        <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
+        <button type="button" :class="hasPanel ? [actionClass, 'manga-list-action--danger'] : 'batch-toolbar-danger'" :disabled="actionsDisabled" @click="openDelete">{{ hasPanel ? deleteVerb : deleteLabel }}</button>
+      </div>
+    </Teleport>
+    <button type="button" :class="[triggerClass || actionClass, { 'is-open': triggerClass && batch.active.value }]"
+      :aria-label="modeLabel" :title="modeLabel" :aria-pressed="batch.active.value"
+      :disabled="batch.locked.value || (!batch.active.value && disabled)" @click="toggleMode">
+      <el-icon v-if="hasPanel" aria-hidden="true"><Close v-if="batch.active.value" /><Finished v-else /></el-icon>
+      <span :class="{ 'batch-toolbar-exit-label': hasPanel && batch.active.value }">{{ modeLabel }}</span>
+    </button>
   </div>
 
   <Teleport to="body">
-    <div v-if="allowed && batch.active.value" class="batch-toolbar-fixed" :class="{ 'is-touch': config.isMobile, 'is-dark': isDarkMode }">
+    <div v-if="!hasPanel && allowed && batch.active.value" class="batch-toolbar-fixed" :class="{ 'is-touch': config.isMobile, 'is-dark': isDarkMode }">
       <span class="batch-toolbar-count">已选 {{ count }} 项</span>
       <button type="button" class="batch-toolbar-marquee" :disabled="batch.locked.value || disabled || !rows.length" :aria-pressed="marquee.armed.value"
         :title="marquee.armed.value ? '退出框选，恢复滑动' : '在页面中拖出矩形，切换范围内项目的选中状态'"
@@ -58,7 +73,8 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onDeactivated, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElIcon, ElMessage } from 'element-plus'
+import { Close, Finished } from '@element-plus/icons-vue'
 import { deleteBatch, queueBatchMetadataRefresh } from '@/api/batch'
 import mangaApi from '@/api/manga'
 import { config } from '@/store'
@@ -76,8 +92,14 @@ const props = defineProps<{
   scope?: string | number
   disabled?: boolean
   ownerMangaId?: number
+  selectionTarget?: HTMLElement | null
+  panelTarget?: HTMLElement | null
+  triggerClass?: string
   refresh: () => unknown | Promise<unknown>
 }>()
+const emit = defineEmits<{ toggle: [] }>()
+const hasPanel = computed(() => props.panelTarget !== undefined)
+const actionClass = computed(() => hasPanel.value ? 'manga-list-action' : undefined)
 const { isDarkMode } = useColorTheme()
 const session = useSessionStore()
 const toolbarRef = ref<HTMLElement | null>(null)
@@ -103,6 +125,10 @@ const count = computed(() => props.batch.selected.size)
 const ids = computed(() => [...props.batch.selected.keys()])
 const pageIds = computed(() => props.disabled ? [] : props.rows.map((row) => batchRowId(props.kind, row)).filter(Boolean))
 const allPage = computed(() => pageIds.value.length > 0 && pageIds.value.every((id) => props.batch.selected.has(id)))
+const selectPageLabel = computed(() => hasPanel.value
+  ? (allPage.value ? '取消本页' : '全选本页')
+  : (allPage.value ? '取消全选当前页' : '全选当前页'))
+const modeLabel = computed(() => props.batch.active.value ? '退出多选' : '多选')
 const actionsDisabled = computed(() => !count.value || props.batch.locked.value)
 const deleteLabel = computed(() => labels[props.kind][0])
 const targetLabel = computed(() => labels[props.kind][1])
@@ -136,6 +162,7 @@ onDeactivated(reset)
 function toggleMode() {
   if (props.batch.active.value) props.batch.exit()
   else props.batch.active.value = true
+  emit('toggle')
 }
 
 function openTags() {
@@ -302,6 +329,7 @@ async function submitDelete() {
   color: #fff;
 }
 .batch-toolbar { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 0.6rem; margin: 0.6rem 0 1rem; }
+.batch-toolbar-trigger button:disabled { opacity: 0.5; cursor: default; }
 .batch-toolbar-selection, .batch-toolbar-inline, .batch-toolbar-fixed { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; }
 .batch-toolbar-selection { margin-inline-end: auto; }
 .batch-toolbar-fixed { display: none; }

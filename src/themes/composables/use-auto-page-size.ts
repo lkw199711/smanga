@@ -19,8 +19,12 @@ export interface AutoPageSizeOptions {
 	useItemEstimate?: boolean
 	/** Space kept for the pager below the list, in CSS pixels. */
 	bottomReserve?: MaybeRefOrGetter<number>
+	/** Keep page capacity stable when the on-screen keyboard opens. */
+	useLayoutViewport?: boolean
 	/** Expected row height used before real list data exists. */
 	estimatedItemHeight?: MaybeRefOrGetter<number>
+	/** Height reserved for a manga card's title and metadata below its cover, in rem. */
+	mangaDetailsHeight?: number
 	maxPageSize?: number
 }
 
@@ -205,13 +209,18 @@ export function useAutoPageSize(
 		const fallbackItemHeight = Number.isFinite(configuredItemHeight) && configuredItemHeight > 0
 			? configuredItemHeight
 			: options.useItemEstimate ? 9.6 * rootFontSize : 96
+		const mangaDetailsHeight = options.mangaDetailsHeight === undefined
+			? 82
+			: options.mangaDetailsHeight * rootFontSize
 		const safeHeight = kind === 'manga'
-			? Math.max(renderedHeight, renderedWidth * 4 / 3 + 82)
+			? Math.max(renderedHeight, renderedWidth * 4 / 3 + mangaDetailsHeight)
 			: Math.max(renderedHeight, fallbackItemHeight)
 		largestItemHeight = Math.max(largestItemHeight, safeHeight)
 
 		const scrollPort = findScrollPort(element)
-		const viewportBottom = window.visualViewport?.height || window.innerHeight
+		const viewportBottom = options.useLayoutViewport
+			? window.innerHeight
+			: window.visualViewport?.height || window.innerHeight
 		const header = options.layoutHeader?.value
 		const contentTop = header?.getBoundingClientRect().bottom ?? element.getBoundingClientRect().top
 		const scrollOffset = header ? scrollPort?.scrollTop ?? window.scrollY : 0

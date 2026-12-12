@@ -1,28 +1,21 @@
 <template>
   <div class="td-manga-list">
-    <!-- 顶部工具条:标题 + 筛选按钮 -->
-    <div class="td-toolbar">
-      <div class="td-toolbar-head">
-        <h2 class="td-page-title">{{ mediaName || '漫画列表' }}</h2>
-        <div class="td-count-badge" v-if="total > 0">{{ total }}</div>
-        <button
-          class="td-filter-toggle"
-          :class="{ 'is-open': filterOpen, 'has-active': hasActiveFilter }"
-          @click="filterOpen = !filterOpen"
-          type="button"
-          aria-label="筛选"
-        >
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-          </svg>
-          <span>筛选</span>
-          <span class="td-filter-dot" v-if="hasActiveFilter"></span>
-        </button>
-      </div>
-
-      <transition name="td-filter-slide">
-        <div class="td-filter-panel" v-show="filterOpen">
-          <!-- 搜索胶囊 -->
+    <MangaListControls
+      variant="d"
+      v-model:keyword="keyword"
+      :title="mediaName || '漫画列表'"
+      :total="total"
+      :applied-keyword="appliedKeyword"
+      :order="order"
+      :batch="batch"
+      :rows="list"
+      :scope="JSON.stringify([mediaId, appliedKeyword])"
+      :loading="loading"
+      :refresh="refreshBatch"
+      @search="search"
+    >
+      <template #filter="{ submitSearch, clearKeyword }">
+        <div class="td-filter-panel">
           <div class="td-search">
             <svg class="td-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="11" cy="11" r="8"></circle>
@@ -30,10 +23,12 @@
             </svg>
             <input
               class="td-search-input"
+              aria-label="搜索漫画名称"
+              enterkeyhint="search"
               type="text"
               v-model="keyword"
               placeholder="搜索漫画名称"
-              @keydown.enter="onSearch"
+              @keydown.enter="submitSearch"
             />
             <button v-if="keyword" class="td-search-clear" @click="clearKeyword" type="button" aria-label="清空">×</button>
           </div>
@@ -50,48 +45,41 @@
             >{{ opt.label }}</button>
           </div>
         </div>
-      </transition>
-    </div>
+      </template>
 
-    <BatchToolbar
-      :batch="batch"
-      kind="manga"
-      :rows="list"
-      :scope="JSON.stringify([mediaId, batchKeyword])"
-      :disabled="loading"
-      :refresh="refreshBatch"
-    />
-    <div ref="gridRef" class="td-card-grid">
-      <t-manga-card
-        v-for="m in list" v-batch-item="batch.item('manga', m)"
-        :key="m.mangaId"
-        :item="m"
-        variant="D"
-        :meta="`${m.chapterCount || 0} 章节`"
-        @click="router.push(`/t/manga/${m.mangaId}`)"
-        @contextmenu="openThemeContextMenu($event, 'manga', m)"
+      <div ref="gridStart" aria-hidden="true" />
+      <div ref="gridRef" class="td-card-grid">
+        <t-manga-card
+          v-for="m in list" v-batch-item="batch.item('manga', m)"
+          :key="m.mangaId"
+          :item="m"
+          variant="D"
+          :meta="`${m.chapterCount || 0} 章节`"
+          @click="router.push(`/t/manga/${m.mangaId}`)"
+          @contextmenu="openThemeContextMenu($event, 'manga', m)"
+        />
+      </div>
+      <list-skeleton v-if="loading" />
+      <div class="td-empty" v-if="!list.length && !loading">暂无数据</div>
+      <media-pager
+        v-if="!loading"
+        :page="page"
+        :page-size="pageSize"
+        :count="total"
+        :page-size-config="pageSizes"
+        @page-change="pageChange"
       />
-    </div>
-    <list-skeleton v-if="loading" />
-    <div class="td-empty" v-if="!list.length && !loading">暂无数据</div>
-    <media-pager
-      v-if="!loading"
-      :page="page"
-      :page-size="pageSize"
-      :count="total"
-      :page-size-config="pageSizes"
-      @page-change="pageChange"
-    />
+    </MangaListControls>
   </div>
 </template>
 
 <script lang="ts" setup>
-import BatchToolbar from '@/themes/components/batch-toolbar.vue'
+import MangaListControls from '@/themes/components/manga-list-controls.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import mangaApi from '@/api/manga'
-import { userConfig } from '@/store'
+import { config, userConfig } from '@/store'
 import TMangaCard from '@/themes/components/manga-card.vue'
 import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
@@ -104,8 +92,15 @@ const router = useRouter()
 const mediaId = computed(() => Number(route.params.mediaId) || 0)
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const gridStart = ref<HTMLElement | null>(null)
 const mediaName = ref('')
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga' })
+const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, {
+  kind: 'manga',
+  layoutHeader: gridStart,
+  mangaDetailsHeight: 6.4,
+  bottomReserve: () => config.isMobile ? 36 : undefined,
+  useLayoutViewport: true,
+})
 const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
   computed(() => themeListKeys.manga(mediaId.value)),
   'manga',
@@ -113,7 +108,7 @@ const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
 )
 const total = ref(0)
 const keyword = ref('')
-const batchKeyword = ref('')
+const appliedKeyword = ref('')
 const loading = ref(true)
 
 // order 桥接全局 userConfig.order,以保留原来的联动
@@ -130,23 +125,14 @@ const sortOptions = [
   { label: 'ID 正序', value: 'id' },
 ]
 
-const filterOpen = ref(false)
-const hasActiveFilter = computed(() => {
-  return keyword.value.trim().length > 0 || order.value !== 'updateTimeDesc'
-})
-
-function clearKeyword() {
-  keyword.value = ''
-  onSearch()
-}
-
-function onSearch() {
+function search() {
+  appliedKeyword.value = keyword.value.trim()
   page.value = 1
-loadData()
+  loadData()
 }
 
-function setOrder(v: string) {
-  order.value = v
+function setOrder(value: string) {
+  order.value = value
   page.value = 1
   loadData()
 }
@@ -173,12 +159,11 @@ function pageChange(nextPage = 1, nextPageSize = pageSize.value) {
 }
 
 async function performLoad() {
-  batchKeyword.value = keyword.value.trim()
   const sequence = ++loadSequence
   loading.value = true
   list.value = []
   try {
-    const r = await mangaApi.get(mediaId.value, page.value, pageSize.value, order.value, keyword.value)
+    const r = await mangaApi.get(mediaId.value, page.value, pageSize.value, order.value, appliedKeyword.value)
     if (sequence !== loadSequence) return
     list.value = r?.list || r?.data?.list || []
     total.value = r?.count || r?.data?.total || 0
@@ -189,6 +174,8 @@ async function performLoad() {
 
 watch(() => route.params.mediaId, () => {
   keyword.value = ''
+  appliedKeyword.value = ''
+  mediaName.value = ''
   loadData()
 }, { immediate: true })
 
@@ -209,27 +196,13 @@ function loadBatchPage(nextPage: number) {
 </script>
 
 <style scoped>
-.td-manga-list { margin: 0 auto; }
+:global(.td-filter-toggle) { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; font-size: 1.3rem; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); border-radius: 999px; cursor: pointer; transition: all .2s; position: relative; }
+:global(.td-filter-toggle:hover) { border-color: var(--accent); color: var(--accent); }
+:global(.td-filter-toggle.is-open) { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+:global(.td-filter-dot) { position: absolute; top: 0.3rem; right: 0.4rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #ef4444; }
 
-/* 顶部工具条 */
-.td-toolbar { padding: 0 0 1.6rem; margin-bottom: 1.6rem; border-bottom: 1px solid var(--border); }
-.td-toolbar-head { display: flex; align-items: center; gap: 1rem; }
-.td-page-title { font-size: 2rem; font-weight: 700; color: var(--fg); margin: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.td-count-badge { flex: none; font-size: 1.2rem; padding: 0.2rem 0.8rem; border-radius: 1rem; background: var(--bg2); color: var(--fg2); border: 1px solid var(--border); }
+.td-filter-panel { display: flex; flex-direction: column; gap: 1rem; }
 
-/* 筛选按钮 */
-.td-filter-toggle { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; font-size: 1.3rem; border: 1px solid var(--border); background: var(--bg2); color: var(--fg); border-radius: 999px; cursor: pointer; transition: all .2s; position: relative; }
-.td-filter-toggle:hover { border-color: var(--accent); color: var(--accent); }
-.td-filter-toggle.is-open { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.td-filter-dot { position: absolute; top: 0.3rem; right: 0.4rem; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #ef4444; }
-
-/* 折叠面板 */
-.td-filter-panel { display: flex; flex-direction: column; gap: 1rem; margin-top: 1.2rem; }
-.td-filter-slide-enter-active, .td-filter-slide-leave-active { transition: max-height .28s ease, opacity .2s ease, margin-top .28s ease; overflow: hidden; }
-.td-filter-slide-enter-from, .td-filter-slide-leave-to { max-height: 0; opacity: 0; margin-top: 0; }
-.td-filter-slide-enter-to, .td-filter-slide-leave-from { max-height: 30rem; opacity: 1; margin-top: 1.2rem; }
-
-/* 搜索胶囊 */
 .td-search { display: flex; align-items: center; gap: 0.6rem; padding: 0.5rem 1rem; border: 1px solid var(--border); background: var(--bg2); border-radius: 999px; transition: border-color .2s; }
 .td-search:focus-within { border-color: var(--accent); }
 .td-search-icon { color: var(--fg2); flex: none; }
@@ -238,29 +211,33 @@ function loadBatchPage(nextPage: number) {
 .td-search-clear { flex: none; border: none; background: transparent; color: var(--fg2); font-size: 1.8rem; line-height: 1; cursor: pointer; padding: 0 0.2rem; }
 .td-search-clear:hover { color: var(--fg); }
 
-/* 排序 chips */
 .td-sort-chips { display: flex; flex-wrap: nowrap; gap: 0.6rem; overflow-x: auto; scrollbar-width: none; }
 .td-sort-chips::-webkit-scrollbar { display: none; }
 .td-sort-chip { flex: none; padding: 0.4rem 1rem; font-size: 1.2rem; border: 1px solid var(--border); background: var(--bg2); color: var(--fg2); border-radius: 999px; cursor: pointer; transition: all .2s; white-space: nowrap; }
 .td-sort-chip:hover { border-color: var(--accent); color: var(--accent); }
 .td-sort-chip.is-active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
-/* 卡片区（漫画元素与其它列表共用 t-manga-card） */
-.td-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.6rem; }
-
-.td-empty { text-align: center; color: var(--fg2); padding: 4rem 0; font-size: 1.3rem; }
-
-/* 响应式适配 */
 @media (max-width: 76.8rem) {
-  .td-card-grid { grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
-  .td-page-title { font-size: 1.8rem; }
   .td-search-input { font-size: 1.5rem; }
 }
 
 @media (max-width: 48rem) {
-  .td-card-grid { grid-template-columns: repeat(3, 1fr); gap: 0.8rem; }
-  .td-toolbar-head { gap: 0.6rem; }
-  .td-filter-toggle span:not(.td-filter-dot) { display: none; }
-  .td-filter-toggle { padding: 0.5rem 0.8rem; }
+  :global(.td-filter-toggle:not(.is-open) .manga-list-filter-label) { display: none; }
+  :global(.td-filter-toggle) { padding: 0.5rem 0.8rem; }
+}
+
+.td-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1.6rem; }
+
+.td-empty { text-align: center; color: var(--fg2); padding: 4rem 0; font-size: 1.3rem; }
+
+@media (max-width: 76.8rem) {
+  .td-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .td-card-grid { gap: 0.8rem; }
 }
 </style>

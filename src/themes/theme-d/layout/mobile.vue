@@ -2,12 +2,22 @@
 	<div :class="['style-d', 'style-d-mobile', { 'sd-dark': isDark }]" :style="themeVars">
 		<android-seat />
 		<!-- 移动端顶部栏 -->
-		<header class="sd-mobile-header" :class="{ 'sd-mobile-header--with-actions': route.meta.mobileHeaderActions }">
-			<button class="sd-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
-			<div class="sd-mobile-title">
+		<header
+			class="sd-mobile-header"
+			:class="{
+				'sd-mobile-header--with-actions': route.meta.mobileHeaderActions,
+				'sd-mobile-header--full-actions': route.meta.mobileHeaderActions === 'full',
+			}"
+		>
+			<button v-if="route.meta.mobileHeaderActions !== 'full'" class="sd-menu-toggle" @click="showSidebar = !showSidebar">☰</button>
+			<div v-if="route.meta.mobileHeaderActions !== 'full'" class="sd-mobile-title">
 				<h1>{{ pageTitle }}</h1>
 			</div>
-			<div v-if="route.meta.mobileHeaderActions" ref="mobileHeaderActions" />
+			<div
+				v-if="route.meta.mobileHeaderActions"
+				ref="mobileHeaderActions"
+				:class="{ 'sd-mobile-title': route.meta.mobileHeaderActions === 'full' }"
+			/>
 			<div v-else class="sd-header-user">
 				<div class="sd-header-user-trigger" @click="toggleMobileUserDropdown">
 					<div class="sd-avatar sd-avatar-sm">
@@ -135,7 +145,7 @@ import './dark-overrides.css'
 const showSidebar = ref(false)
 const router = useRouter()
 const route = useRoute()
-const mobileHeaderActions = provideMobileHeaderActions()
+const mobileHeaderActions = provideMobileHeaderActions(showSidebar)
 const listState = useThemeListStateStore()
 const session = useSessionStore()
 
@@ -348,7 +358,11 @@ function onSidebarClick(e: MouseEvent) {
 	padding-inline: 0.8rem;
 }
 
-.sd-menu-toggle {
+.sd-mobile-header--full-actions {
+	padding-block: 0.8rem;
+}
+
+.sd-mobile-header :deep(.sd-menu-toggle) {
 	width: 4rem;
 	height: 4rem;
 	border: none;
@@ -358,7 +372,7 @@ function onSidebarClick(e: MouseEvent) {
 	border-radius: 1rem;
 }
 
-.sd-menu-toggle:active {
+.sd-mobile-header :deep(.sd-menu-toggle:active) {
 	background: var(--sd-hover, #dbeafe);
 }
 

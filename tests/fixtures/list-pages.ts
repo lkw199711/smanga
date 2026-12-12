@@ -2,6 +2,7 @@ import { computed, createApp, h, ref, nextTick, type Component } from 'vue'
 import { createRouter, createMemoryHistory, RouterView, useRoute } from 'vue-router'
 import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
+import { useSessionStore } from '@/store/session'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
 import useBrowseStore from '@/store/browse'
 import useCollectStore from '@/views/collect/collect-store'
@@ -56,6 +57,7 @@ const router = createRouter({
       },
       children: [
         { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' }, meta: { mobileHeaderActions: true } },
+        { path: 'media/:mediaId', name: 't-manga-list', component: ThemeBridge, props: { page: 'manga-list' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
     },
@@ -90,6 +92,14 @@ Object.assign(window, {
     config.isMobile = mobile
     userConfig.openNewTab = false
     await router.push(theme === 'Legacy' ? '/tag-list' : '/t/tags')
+    current.value = 'route'
+  },
+  async showMangaRoute(theme: ShellTheme, mobile: boolean, admin = true) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    useSessionStore().role = admin ? 'admin' : 'user'
+    userConfig.order = 'updateTimeDesc'
+    await router.push('/t/media/1')
     current.value = 'route'
   },
   backFromDetail() {

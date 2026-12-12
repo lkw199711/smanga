@@ -90,6 +90,13 @@ function fixtureServer(outDir, requests, tagFixture) {
         const available = matching.slice(0, tagFixture.limit)
         count = available.length
         list = available.slice(offset, offset + size).map(({ tags, ...manga }) => manga)
+      } else if (endpoint === 'manga') {
+        count = params.keyWord ? 1 : 60
+        list = slice(count, id => ({ ...fixtureManga, mangaId: id, mangaName: `Volume ${id}`, chapterCount: 10 }))
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          code: 200, list, count, mediaName: 'A library with a long name',
+        }))
+        return
       } else if (endpoint === 'collect-manga') {
         count = 28
         list = slice(count, id => ({
@@ -154,7 +161,7 @@ async function connectDebugger(browser, profile) {
   return { send, evaluate, close: () => socket.close() }
 }
 
-test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
+test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t => {
   const executable = chromePath()
   assert.ok(executable, 'Set CHROME_PATH to Chrome, Chromium, or Edge')
   const temp = await mkdtemp(join(tmpdir(), 'smanga-browser-'))
@@ -466,6 +473,128 @@ test('tag and collection pages in Chrome', { timeout: 120_000 }, async t => {
         tagFixture.deleted.clear()
         tagFixture.limit = tagManga.length
       }
+    })
+    await t.test('mobile manga lists keep two rows and lock out the menu and filters during batch selection', async () => {
+      for (const theme of ['A', 'B', 'D']) {
+        await viewport(360, 640)
+        await evaluate(`window.showMangaRoute('${theme}', true)`)
+        const header = `.s${theme.toLowerCase()}-mobile-header`
+        const filter = `${header} button[aria-controls]`
+        const menu = `${header} button[aria-label="菜单"]`
+        const drawer = `.s${theme.toLowerCase()}-mobile-sidebar-backdrop`
+        const batch = `${header} .batch-toolbar-trigger button`
+        const selection = `${header} .manga-list-header-selection`
+        const cards = `.manga-list-controls .t-manga-card--${theme}`
+        await evaluateUntil(`document.querySelector('${header} h1')?.textContent.trim() === 'A library with a long name'`, `${theme} list did not load`)
+        const layout = await evaluate(`(() => {
+          const cards = [...document.querySelectorAll('${cards}')]
+          const first = cards[0].getBoundingClientRect()
+          const last = cards.at(-1).getBoundingClientRect()
+          const nav = document.querySelector('[class$="-mobile-nav-bar"]')
+          return { count: cards.length, gridTop: first.top, cardWidth: first.width, cardHeight: first.height, lastBottom: last.bottom, navTop: nav.getBoundingClientRect().top }
+        })()`)
+        assert.equal(layout.count, 6, `${theme} did not render two manga rows: ${JSON.stringify(layout)}`)
+        assert.ok(layout.lastBottom <= layout.navTop, 'Both rows should fit above the bottom navigation')
+        await viewport(390, 680)
+        assert.equal(await evaluate(`document.querySelector('${header} h1').textContent.trim()`), 'A library with a long name')
+        assert.equal(await evaluate(`document.querySelectorAll('${header} [class$="-header-user"]').length`), 0)
+        assert.equal(await evaluate('document.querySelectorAll(".manga-list-controls .manga-list-header").length'), 0)
+        const before = calls('manga').length
+        await click(filter)
+        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-label')`), '退出筛选')
+        assert.equal(await evaluate(`document.querySelector('${filter} .manga-list-filter-label').innerText`), '退出筛选')
+        assert.ok(await evaluate(`document.querySelector('${filter} .manga-list-filter-label').offsetWidth > 0`))
+        assert.equal(await evaluate('document.querySelector(".manga-list-panel").getBoundingClientRect().bottom'), 680)
+        const themeClass = `t${theme.toLowerCase()}`
+        const search = `.manga-list-filter .${themeClass}-search`
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('${search}')).borderRadius`), '999px')
+        assert.equal(await evaluate(`Boolean(document.querySelector('.manga-list-filter .${themeClass}-sort-chip'))`), true)
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('${batch}')).borderRadius`), '999px')
+        await click(batch)
+        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
+        await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '1'`, 'Selection controls did not slide into the header')
+        await evaluateUntil(`(() => {
+          const track = document.querySelector('${header} .manga-list-header-track').getBoundingClientRect()
+          return ['${filter}', '${menu}'].every(selector => document.querySelector(selector).getBoundingClientRect().right <= track.left + 1)
+        })()`, 'The menu and filter buttons did not slide out of the header')
+        assert.ok(await evaluate(`document.querySelector('${filter}').disabled && document.querySelector('${menu}').disabled`))
+        assert.equal(await evaluate('document.querySelector(".manga-list-panel .batch-toolbar-selection")'), null)
+        assert.equal(await evaluate('document.querySelectorAll(".batch-toolbar-panel button").length'), 4)
+        await click(`${selection} .batch-toolbar-selection button`)
+        assert.equal(await evaluate('document.querySelectorAll("[data-batch-selected=true]").length'), 6)
+        await click(filter)
+        await click(menu)
+        assert.equal(await evaluate('document.querySelector(".manga-list-filter").offsetHeight'), 0)
+        assert.equal(await evaluate(`Boolean(document.querySelector('${drawer}'))`), false)
+        assert.ok(await evaluate('document.querySelector(".batch-toolbar-panel").offsetHeight > 0'))
+        assert.match(await evaluate(`document.querySelector('${selection} .batch-toolbar-count').textContent`), /6/)
+        await delay(180)
+        assert.equal(calls('manga').length, before, 'Opening the panels should keep the loaded page')
+        const next = '.manga-list-controls .media-pager__button[aria-label="下一页"]'
+        assert.equal(await evaluate(`(() => {
+          const button = document.querySelector('${next}')
+          const main = button.closest('main')
+          main.scrollTop = main.scrollHeight
+          const { x, y, width, height } = button.getBoundingClientRect()
+          return button === document.elementFromPoint(x + width / 2, y + height / 2)
+        })()`), true, 'The pager should be reachable with batch mode open')
+        await click(next)
+        await evaluateUntil(`document.querySelector('${cards} .t-manga-card__name')?.textContent === 'Volume 7'`, 'Second page did not render')
+        assert.match(await evaluate(`document.querySelector('${selection} .batch-toolbar-count').textContent`), /6/)
+
+        await click(batch)
+        await evaluateUntil(`!document.querySelector('${filter}').disabled && !document.querySelector('${menu}').disabled`, 'Header actions did not return after leaving batch mode')
+        await click(menu)
+        await evaluateUntil(`Boolean(document.querySelector('${drawer}'))`, 'The menu could not open after leaving batch mode')
+        await click(drawer)
+        await click(filter)
+        await change(`${search} input`, 'Volume 1')
+        await evaluate(`document.querySelector('${search} input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
+        await evaluateUntil(`document.querySelectorAll('${cards}').length === 1`, 'Search did not render its result')
+        assert.deepEqual([calls('manga').at(-1).page, calls('manga').at(-1).keyWord], ['1', 'Volume 1'])
+        assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
+      }
+    })
+
+    await t.test('the selection actions and exit button fit in the 320px mobile header', async () => {
+      await viewport(320, 650)
+      await evaluate("window.showMangaRoute('A', true)")
+      const toggle = '.sa-mobile-header .batch-toolbar-trigger button'
+      const selection = '.sa-mobile-header .manga-list-header-selection'
+      await evaluateUntil(`Boolean(document.querySelector('${toggle}'))`, 'Batch toggle did not load')
+      await click(toggle)
+      await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '1'`, 'Selection controls did not slide into view')
+      const layout = await evaluate(`(() => {
+        const actions = document.querySelector('${selection}')
+        const exit = document.querySelector('${toggle}')
+        const actionTops = [...document.querySelectorAll('.batch-toolbar-panel button')].map(button => button.getBoundingClientRect().top)
+        return { available: actions.clientWidth, required: actions.scrollWidth, exitRight: exit.getBoundingClientRect().right, viewportWidth: innerWidth, actionRows: new Set(actionTops).size }
+      })()`)
+      assert.ok(layout.required <= layout.available && layout.exitRight <= layout.viewportWidth, `All selection actions and the exit button should be visible: ${JSON.stringify(layout)}`)
+      assert.equal(layout.actionRows, 1, 'Batch commands should fit on one bottom row')
+      await click(`${selection} .batch-toolbar-marquee`)
+      assert.equal(await evaluate('document.body.classList.contains("batch-marquee-active")'), true)
+      assert.equal(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-label')`), '退出多选')
+      await click(toggle)
+      await evaluateUntil(`getComputedStyle(document.querySelector('${selection}')).opacity === '0'`, 'Selection controls did not slide out')
+      assert.equal(await evaluate('document.body.classList.contains("batch-marquee-active")'), false)
+      assert.equal(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-label')`), '多选')
+    })
+
+    await t.test('desktop manga controls and non-admin mobile filtering remain available', async () => {
+      await viewport(1100, 750)
+      await evaluate("window.showMangaRoute('A', false)")
+      await evaluateUntil('Boolean(document.querySelector(".manga-list-controls .manga-list-header .batch-toolbar-trigger"))', 'Desktop toolbar is missing')
+      await click('.manga-list-header [aria-expanded]')
+      await click('.manga-list-filter .ta-sort-chip:nth-child(2)')
+      await eventually(() => calls('manga').at(-1).order === 'createTimeDesc', 'Sorting did not reload the list')
+
+      await viewport(320, 650)
+      await evaluate("window.showMangaRoute('D', true, false)")
+      await evaluateUntil('Boolean(document.querySelector(".sd-mobile-header .manga-list-header h1"))', 'Mobile toolbar is missing')
+      assert.equal(await evaluate('document.querySelectorAll(".sd-mobile-header .batch-toolbar-trigger").length'), 0)
+      await click('.sd-mobile-header button[aria-controls]')
+      assert.equal(await evaluate('document.querySelector(".manga-list-panel").getBoundingClientRect().width'), 320)
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

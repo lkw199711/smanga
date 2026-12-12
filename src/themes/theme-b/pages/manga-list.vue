@@ -1,37 +1,30 @@
 <template>
   <div class="tb-page tb-manga-list">
-    <div class="tb-toolbar">
-      <div class="tb-toolbar-title">
-        <h1>{{ mediaName || '漫画列表' }}</h1>
-        <span v-if="total > 0" class="tb-count-badge">{{ total }}</span>
-        <button
-          class="tb-filter-toggle"
-          :class="{ 'is-open': filterOpen, 'has-filter': hasActiveFilter }"
-          type="button"
-          :aria-expanded="filterOpen"
-          aria-controls="tb-filter-panel"
-          :title="filterOpen ? '收起筛选' : '打开筛选'"
-          @click="filterOpen = !filterOpen"
-        >
-          <span class="tb-filter-toggle-icon" aria-hidden="true">🔎</span>
-          <span class="tb-filter-toggle-label">筛选</span>
-          <span v-if="hasActiveFilter" class="tb-filter-dot" aria-hidden="true"></span>
-        </button>
-      </div>
-
-      <transition name="tb-filter-slide">
-        <div
-          v-show="filterOpen"
-          id="tb-filter-panel"
-          class="tb-toolbar-controls"
-        >
+    <MangaListControls
+      variant="b"
+      v-model:keyword="keyword"
+      :title="mediaName || '漫画列表'"
+      :total="total"
+      :applied-keyword="appliedKeyword"
+      :order="order"
+      :batch="batch"
+      :rows="list"
+      :scope="JSON.stringify([mediaId, appliedKeyword])"
+      :loading="loading"
+      :refresh="refreshBatch"
+      @search="search"
+    >
+      <template #filter="{ submitSearch, clearKeyword }">
+        <div class="tb-toolbar-controls">
           <div class="tb-search" :class="{ 'is-active': keyword }">
             <span class="tb-search-icon" aria-hidden="true">🔍</span>
             <input
               v-model="keyword"
               class="tb-search-input"
+              aria-label="搜索漫画名称"
+              enterkeyhint="search"
               :placeholder="`搜索${mediaName || '漫画'}...`"
-              @keydown.enter="loadData"
+              @keydown.enter="submitSearch"
             />
             <button
               v-if="keyword"
@@ -44,7 +37,7 @@
               class="tb-search-submit"
               title="搜索"
               aria-label="搜索"
-              @click="loadData"
+              @click="submitSearch"
             >搜索</button>
           </div>
 
@@ -63,49 +56,43 @@
             </button>
           </div>
         </div>
-      </transition>
-    </div>
+      </template>
 
-    <BatchToolbar
-      :batch="batch"
-      kind="manga"
-      :rows="list"
-      :scope="JSON.stringify([mediaId, batchKeyword])"
-      :disabled="loading"
-      :refresh="refreshBatch"
-    />
-    <div ref="gridRef" class="tb-grid">
-      <t-manga-card
-        v-for="m in list" v-batch-item="batch.item('manga', m)"
-        :key="m.mangaId"
-        :item="m"
-        variant="B"
-        :meta="`${m.chapterCount || 0} 章节`"
-        @click="goMangaInfo(m)"
-        @contextmenu="openThemeContextMenu($event, 'manga', m)"
+      <div ref="gridStart" aria-hidden="true" />
+      <div ref="gridRef" class="tb-grid">
+        <t-manga-card
+          v-for="m in list" v-batch-item="batch.item('manga', m)"
+          :key="m.mangaId"
+          :item="m"
+          variant="B"
+          :meta="`${m.chapterCount || 0} 章节`"
+          @click="goMangaInfo(m)"
+          @contextmenu="openThemeContextMenu($event, 'manga', m)"
+        />
+      </div>
+      <list-skeleton v-if="loading" />
+
+      <div v-if="list.length === 0 && !loading" class="tb-empty">暂无漫画</div>
+
+      <media-pager
+        v-if="!loading"
+        :page="page"
+        :page-size="pageSize"
+        :count="total"
+        :page-size-config="pageSizes"
+        @page-change="pageChange"
       />
-    </div>
-    <list-skeleton v-if="loading" />
-
-    <div v-if="list.length === 0 && !loading" class="tb-empty">暂无漫画</div>
-
-    <media-pager
-      v-if="!loading"
-      :page="page"
-      :page-size="pageSize"
-      :count="total"
-      :page-size-config="pageSizes"
-      @page-change="pageChange"
-    />
+    </MangaListControls>
   </div>
 </template>
 
 <script lang="ts" setup>
-import BatchToolbar from '@/themes/components/batch-toolbar.vue'
+import MangaListControls from '@/themes/components/manga-list-controls.vue'
 import { refreshBatchPage, useBatchSelection } from '@/themes/composables/use-batch-selection'
 import { ref, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import mangaApi from '@/api/manga'
+import { config } from '@/store'
 import TMangaCard from '@/themes/components/manga-card.vue'
 import ListSkeleton from '@/components/list-skeleton.vue'
 import MediaPager from '@/components/media-pager.vue'
@@ -119,10 +106,17 @@ const mediaId = computed(() => Number(route.params.mediaId) || 0)
 
 const list = ref<any[]>([])
 const gridRef = ref<HTMLElement | null>(null)
+const gridStart = ref<HTMLElement | null>(null)
 const keyword = ref('')
-const batchKeyword = ref('')
+const appliedKeyword = ref('')
 const order = ref('updateTimeDesc')
-const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, { kind: 'manga' })
+const { autoPageSize, measurementReady } = useAutoPageSize(gridRef, {
+  kind: 'manga',
+  layoutHeader: gridStart,
+  mangaDetailsHeight: 6.4,
+  bottomReserve: () => config.isMobile ? 36 : undefined,
+  useLayoutViewport: true,
+})
 const { page, pageSize, pageSizes, setPage } = useThemeListPagination(
   computed(() => themeListKeys.manga(mediaId.value)),
   'manga',
@@ -132,7 +126,6 @@ const total = ref(0)
 const loading = ref(true)
 const mediaName = ref('')
 
-// 排序选项 - 视觉化 chips
 const sortOptions = [
   { value: 'updateTimeDesc', label: '最近更新', icon: '🕒' },
   { value: 'createTimeDesc', label: '最近添加', icon: '✨' },
@@ -140,27 +133,22 @@ const sortOptions = [
   { value: 'nameDesc', label: 'Z → A', icon: '⇵' },
 ]
 
-// 筛选面板展开状态(所有视图默认收起)
-const filterOpen = ref(false)
-
-// 是否存在非默认筛选(激活小圆点提示)
-const hasActiveFilter = computed(() => {
-  return !!keyword.value || order.value !== 'updateTimeDesc'
-})
-
-function clearKeyword() {
-  keyword.value = ''
+function search() {
+  appliedKeyword.value = keyword.value.trim()
+  page.value = 1
   loadData()
 }
 
-function setOrder(v: string) {
-  order.value = v
+function setOrder(value: string) {
+  order.value = value
   page.value = 1
   loadData()
 }
 
 watch(() => route.params.mediaId, () => {
   keyword.value = ''
+  appliedKeyword.value = ''
+  mediaName.value = ''
   order.value = 'updateTimeDesc'
   loadData()
 }, { immediate: true })
@@ -191,12 +179,11 @@ function pageChange(nextPage = 1, nextPageSize = pageSize.value) {
 }
 
 async function performLoad() {
-  batchKeyword.value = keyword.value.trim()
   const sequence = ++loadSequence
   loading.value = true
   list.value = []
   try {
-    const res = await mangaApi.get(mediaId.value, page.value, pageSize.value, order.value, keyword.value)
+    const res = await mangaApi.get(mediaId.value, page.value, pageSize.value, order.value, appliedKeyword.value)
     if (sequence !== loadSequence) return
     list.value = res?.list || res?.data?.list || []
     total.value = res?.count || res?.data?.count || 0
@@ -222,48 +209,7 @@ function loadBatchPage(nextPage: number) {
 </script>
 
 <style scoped>
-/* ============ 工具条(标题 + 筛选按钮 + 可折叠面板) ============ */
-.tb-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.2rem;
-  padding: 0 0 1.4rem;
-  margin-bottom: 1.6rem;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
-}
-
-.tb-toolbar-title {
-  display: flex;
-  align-items: center;
-  gap: 0.8rem;
-}
-
-.tb-toolbar-title h1 {
-  font-size: 2rem;
-  font-weight: 700;
-  margin: 0;
-  color: #1f2937;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.tb-count-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.9rem;
-  font-size: 1.2rem;
-  font-weight: 600;
-  color: #2563eb;
-  background: rgba(37, 99, 235, 0.1);
-  border-radius: 999px;
-  flex-shrink: 0;
-}
-
-/* 筛选切换按钮 */
-.tb-filter-toggle {
+:global(.tb-filter-toggle) {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -280,23 +226,23 @@ function loadBatchPage(nextPage: number) {
   transition: all 0.15s;
 }
 
-.tb-filter-toggle:hover {
+:global(.tb-filter-toggle:hover) {
   background: rgba(255, 255, 255, 1);
   color: #1f2937;
 }
 
-.tb-filter-toggle.is-open {
+:global(.tb-filter-toggle.is-open) {
   color: #2563eb;
   background: rgba(37, 99, 235, 0.1);
   border-color: rgba(37, 99, 235, 0.3);
 }
 
-.tb-filter-toggle-icon {
+:global(.tb-filter-toggle-icon) {
   font-size: 1.3rem;
   line-height: 1;
 }
 
-.tb-filter-dot {
+:global(.tb-filter-dot) {
   position: absolute;
   top: 0.2rem;
   right: 0.4rem;
@@ -307,31 +253,12 @@ function loadBatchPage(nextPage: number) {
   box-shadow: 0 0 0 2px #fff;
 }
 
-/* 面板过渡 */
-.tb-filter-slide-enter-active,
-.tb-filter-slide-leave-active {
-  transition: max-height 0.25s ease, opacity 0.2s ease, margin-top 0.25s ease;
-  overflow: hidden;
-}
-.tb-filter-slide-enter-from,
-.tb-filter-slide-leave-to {
-  max-height: 0;
-  opacity: 0;
-  margin-top: -0.4rem;
-}
-.tb-filter-slide-enter-to,
-.tb-filter-slide-leave-from {
-  max-height: 30rem;
-  opacity: 1;
-}
-
 .tb-toolbar-controls {
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-/* 搜索胶囊 */
 .tb-search {
   display: flex;
   align-items: center;
@@ -413,7 +340,6 @@ function loadBatchPage(nextPage: number) {
   transform: scale(0.96);
 }
 
-/* 排序 chips */
 .tb-sort-chips {
   display: flex;
   gap: 0.6rem;
@@ -458,7 +384,10 @@ function loadBatchPage(nextPage: number) {
   line-height: 1;
 }
 
-/* ============ 网格与分页 ============ */
+@media (max-width: 76.8rem) {
+  .tb-search-input { font-size: 1.5rem; }
+}
+
 .tb-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -472,26 +401,14 @@ function loadBatchPage(nextPage: number) {
   color: #6b7280;
 }
 
-/* 响应式适配 */
 @media (max-width: 76.8rem) {
-  .tb-toolbar-title h1 {
-    font-size: 1.7rem;
-  }
-  .tb-search-input {
-    font-size: 1.5rem; /* 移动端防 iOS 缩放 */
-  }
   .tb-grid {
-    grid-template-columns: repeat(3, 1fr);
-    column-gap: 1.2rem;
-    row-gap: 1rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.2rem;
   }
 }
 
 @media (max-width: 48rem) {
-  .tb-grid {
-    grid-template-columns: repeat(3, 1fr);
-    column-gap: 0.8rem;
-    row-gap: 0.8rem;
-  }
+  .tb-grid { gap: 0.8rem; }
 }
 </style>

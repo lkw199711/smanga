@@ -562,22 +562,6 @@
 	color: #fff !important;
 }
 
-/* ==========================================
- * theme-b 漫画列表页 (manga-list) 暗色覆盖
- * ========================================== */
-
-/* 顶部工具条边框 */
-.tb-dark .tb-toolbar {
-	border-bottom-color: rgba(255, 255, 255, 0.08) !important;
-}
-.tb-dark .tb-page-title {
-	color: var(--sb-text) !important;
-}
-.tb-dark .tb-count-badge {
-	color: #93c5fd !important;
-	background: rgba(147, 197, 253, 0.12) !important;
-}
-
 /* 筛选按钮 */
 .tb-dark .tb-filter-toggle {
 	color: var(--sb-text-3) !important;
