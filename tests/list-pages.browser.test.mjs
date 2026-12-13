@@ -50,7 +50,7 @@ async function eventually(check, message) {
   assert.fail(message)
 }
 
-function fixtureServer(outDir, requests, tagFixture, feedFixture) {
+function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture) {
   const directoryChapters = [1, 2, 3].map(number => ({
     ...fixtureChapter, chapterId: 27800 + number, mangaId: 2780, mediaId: 1,
     chapterNumber: number, chapterName: `Directory chapter ${number}`,
@@ -112,7 +112,13 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
       let list = []
       let count = 0
       if (endpoint === 'manga/2780') {
-        return json({ ...fixtureManga, mangaId: 2780, mediaId: 1, chapterCount: directoryChapters.length, metas: [], tags: [] })
+        const tags = ['奇幻', '冒险', '校园日常', '悬疑冒险', '单行本', '异世界'].map((tagName, index) => ({
+          tagId: 201 + index, tagName, tagColor: index % 2 === 0 ? '#6366f1' : '#10b981',
+        }))
+        return json({
+          ...fixtureManga, mangaId: 2780, mediaId: 1, chapterCount: directoryChapters.length,
+          describe: detailFixture.description, availability: detailFixture.availability, metas: [], tags,
+        })
       } else if (endpoint === 'chapter-first' && params.mangaId === '2780') {
         return json(directoryChapters[0])
       } else if (endpoint === 'chapter' && params.mangaId === '2780') {
@@ -276,7 +282,8 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
   const requests = []
   const tagFixture = { deleted: new Set(), failed: false, delay: 0, limit: tagManga.length }
   const feedFixture = { failedPage: 0 }
-  const server = fixtureServer(outDir, requests, tagFixture, feedFixture)
+  const detailFixture = { description: '', availability: undefined }
+  const server = fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
   let browser
   let debuggerSession
   try {
@@ -356,9 +363,42 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       for (const [theme, width] of [['A', 1280], ['A', 320], ['B', 320], ['D', 320]]) {
         const mobile = width < 768
         const nav = `.s${theme.toLowerCase()}-mobile-nav-bar`
+        detailFixture.description = theme === 'D' ? '这里是漫画简介。' : ''
+        detailFixture.availability = theme === 'B'
+          ? { status: 'unavailable', code: 'not_available', message: '存储不可用' }
+          : undefined
         await viewport(width, 780)
+        await send('Emulation.setTouchEmulationEnabled', { enabled: mobile })
         await evaluate(`window.showMangaDetailRoute('${theme}', ${mobile}, true)`)
         await evaluateUntil(`document.querySelectorAll('${chapter}').length === 3`, `${theme} chapter directory did not load`)
+        const tag = await evaluate(`(() => {
+          const group = document.querySelector('.manga-info .meta-tags')
+          const chips = [...group.querySelectorAll('.tm-tag-chip')]
+          const rect = group.getBoundingClientRect()
+          const heading = group.parentElement
+          const nextBlock = heading.nextElementSibling
+          return {
+            fontSize: getComputedStyle(chips[0]).fontSize,
+            height: chips[0].getBoundingClientRect().height,
+            rowGap: getComputedStyle(group).rowGap,
+            columnGap: getComputedStyle(group).columnGap,
+            rows: new Set(chips.map(chip => chip.getBoundingClientRect().top)).size,
+            above: Math.round(rect.top - heading.firstElementChild.getBoundingClientRect().bottom),
+            below: Math.round(nextBlock.getBoundingClientRect().top - rect.bottom),
+            nextBlock: nextBlock.className,
+          }
+        })()`)
+        assert.equal(tag.fontSize, mobile ? '12px' : '13px')
+        assert.equal(tag.rowGap, mobile ? '2px' : '6px')
+        assert.equal(tag.columnGap, mobile ? '3px' : '6px')
+        assert.ok(mobile ? tag.height <= 24 : tag.height >= 28)
+        if (mobile) {
+          assert.ok(tag.rows > 1, 'The narrow detail page should wrap tags in the fixture')
+          const nextBlock = detailFixture.availability ? 'storage-notice' : detailFixture.description ? 'meta-description' : 'meta-summary'
+          assert.equal(tag.nextBlock, nextBlock)
+          assert.equal(tag.above, 12)
+          assert.equal(tag.below, 3)
+        }
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('${trigger}')).display`), 'inline-flex')
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('${actions}')).display`), 'none')
         await click(trigger)
@@ -411,8 +451,11 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         assert.equal(await evaluate(`getComputedStyle(document.querySelector('${actions}')).display`), 'none')
       }
 
+      detailFixture.description = ''
+      detailFixture.availability = undefined
       await evaluate("window.showMangaDetailRoute('D', true, false)")
       await evaluateUntil(`!document.querySelector('${trigger}')`, 'Chapter multi-select remained visible for a non-admin')
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false })
       await show('library')
       await viewport(390, 680)
     })

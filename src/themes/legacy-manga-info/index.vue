@@ -67,7 +67,7 @@
         </aside>
 
         <section class="meta-info" aria-labelledby="manga-info-title">
-        <header class="meta-heading">
+        <header class="meta-heading" :class="{ 'meta-heading--with-tags': mangaInfo.tags?.length }">
           <div class="meta-title-block">
             <p class="section-eyebrow">漫画信息</p>
             <h1 id="manga-info-title">{{ mangaInfo.mangaName }}</h1>
@@ -1714,6 +1714,25 @@ async function markSelectedChaptersAsRead() {
   .meta-tags {
     max-width: none;
     justify-content: flex-start;
+    gap: 0.2rem 0.3rem;
+
+    .tag {
+      box-sizing: border-box;
+      min-height: 2.4rem;
+      padding: 0.25rem 0.65rem;
+      gap: 0.4rem;
+      font-size: 1.2rem;
+    }
+
+    :deep(.tm-tag-chip__dot) {
+      width: 0.5rem;
+      height: 0.5rem;
+    }
+  }
+
+  .meta-heading--with-tags + :is(.meta-description, .meta-summary),
+  .meta-heading--with-tags + :deep(.storage-notice) {
+    margin-block-start: 0.3rem;
   }
 
   .technical-info summary small {
