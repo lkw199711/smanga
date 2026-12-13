@@ -9,6 +9,8 @@ import {
 	type Ref,
 } from 'vue'
 import { preferencesStore } from '@/store/preferences'
+import type { MobileMangaTitleLines } from '@/utils/user-config'
+import { countFittingRows, estimateMangaRowHeight, fitMangaTitleLines, mangaCardRemSize, visibleMobileNavHeight } from './manga-list-sizing'
 import type { PageSizeKind } from './use-page-size'
 
 export interface AutoPageSizeOptions {
@@ -25,8 +27,8 @@ export interface AutoPageSizeOptions {
 	useLayoutViewport?: boolean
 	/** Expected row height used before real list data exists. */
 	estimatedItemHeight?: MaybeRefOrGetter<number>
-	/** Height reserved for a manga card's title and metadata below its cover, in rem. */
-	mangaDetailsHeight?: number
+	/** Manga title display preference, resolved against the available grid height. */
+	mangaTitlePreference?: Ref<MobileMangaTitleLines>
 	/** Use the estimate until there is a rendered card to measure. */
 	preferMeasuredRowHeight?: boolean
 	maxPageSize?: number
@@ -57,12 +59,6 @@ export type AutoPageSizeMeasurement =
 		maxPageSize: number
 	}
 
-const MOBILE_NAV_SELECTOR = [
-	'.sa-mobile-nav-bar',
-	'.sb-mobile-nav-bar',
-	'.sd-mobile-nav-bar',
-].join(',')
-
 function finitePixel(value: string) {
 	const number = Number.parseFloat(value)
 	return Number.isFinite(number) ? number : 0
@@ -86,15 +82,6 @@ function findScrollPort(element: HTMLElement): HTMLElement | null {
 		parent = parent.parentElement
 	}
 	return null
-}
-
-function visibleMobileNavHeight(layoutBottom?: number) {
-	const nav = document.querySelector<HTMLElement>(MOBILE_NAV_SELECTOR)
-	if (!nav) return 0
-	const style = getComputedStyle(nav)
-	if (style.display === 'none' || style.visibility === 'hidden') return 0
-	const rect = nav.getBoundingClientRect()
-	return Math.max(0, Math.min(rect.bottom, layoutBottom ?? rect.bottom) - rect.top)
 }
 
 function firstRowColumnCount(rects: DOMRect[]) {
@@ -175,6 +162,7 @@ export function useAutoPageSize(
 ) {
 	const autoPageSize = ref(0)
 	const measurementReady = ref(false)
+	const automaticTitleLines = ref<1 | 2>(1)
 	let resizeObserver: ResizeObserver | null = null
 	let mutationObserver: MutationObserver | null = null
 	let observedScrollPort: HTMLElement | null = null
@@ -195,6 +183,7 @@ export function useAutoPageSize(
 		const kind = currentKind(options.kind)
 		const preferredPageSize = fixedPageSize(kind)
 		if (preferredPageSize > 0) {
+			automaticTitleLines.value = 2
 			autoPageSize.value = 0
 			measurementReady.value = true
 			options.onMeasure?.({ mode: 'fixed', pageSize: preferredPageSize })
@@ -241,18 +230,6 @@ export function useAutoPageSize(
 		const fallbackItemHeight = Number.isFinite(configuredItemHeight) && configuredItemHeight > 0
 			? configuredItemHeight
 			: options.useItemEstimate ? 9.6 * rootFontSize : 96
-		const mangaDetailsHeight = options.mangaDetailsHeight === undefined
-			? 82
-			: options.mangaDetailsHeight * rootFontSize
-		const estimatedRowHeight = kind === 'manga' ? renderedWidth * 4 / 3 + mangaDetailsHeight : fallbackItemHeight
-		largestEstimatedHeight = Math.max(largestEstimatedHeight, estimatedRowHeight)
-		largestMeasuredHeight = Math.max(largestMeasuredHeight, renderedHeight)
-		// Keep the largest real row at this width across loads so a short or empty page
-		// cannot shrink the row height and trigger alternating page sizes.
-		const rowHeight = options.preferMeasuredRowHeight && largestMeasuredHeight > 0
-			? largestMeasuredHeight
-			: Math.max(largestEstimatedHeight, largestMeasuredHeight)
-
 		const scrollPort = findScrollPort(element)
 		const viewportBottom = options.useLayoutViewport
 			? window.innerHeight
@@ -272,7 +249,34 @@ export function useAutoPageSize(
 		const pagerReserve = footer?.getBoundingClientRect().height ?? fallbackReserve
 		const navHeight = visibleMobileNavHeight(footer ? layoutBottom : undefined)
 		const usableHeight = Math.max(0, layoutHeight - pagerReserve - Math.max(navHeight, bottomPadding))
-		const rows = Math.max(1, Math.floor((usableHeight + rowGap) / (rowHeight + rowGap)))
+
+		let titleLines = options.mangaTitlePreference?.value
+		const cardRemSize = titleLines === undefined ? rootFontSize : mangaCardRemSize(element, rootFontSize)
+		if (titleLines === 'auto') {
+			const fittedLines = fitMangaTitleLines(renderedWidth, cardRemSize, usableHeight, rowGap)
+			if (fittedLines !== automaticTitleLines.value) {
+				automaticTitleLines.value = fittedLines
+				largestEstimatedHeight = 0
+				largestMeasuredHeight = 0
+				// Measure the cards after Vue applies the new line limit.
+				scheduleMeasure(0)
+				return
+			}
+			titleLines = fittedLines
+		}
+
+		const mangaRowHeight = titleLines === undefined
+			? renderedWidth * 4 / 3 + 82
+			: estimateMangaRowHeight(renderedWidth, cardRemSize, titleLines)
+		const estimatedRowHeight = kind === 'manga' ? mangaRowHeight : fallbackItemHeight
+		largestEstimatedHeight = Math.max(largestEstimatedHeight, estimatedRowHeight)
+		largestMeasuredHeight = Math.max(largestMeasuredHeight, renderedHeight)
+		// Keep the largest real row at this width across loads so a short or empty page
+		// cannot shrink the row height and trigger alternating page sizes.
+		const rowHeight = options.preferMeasuredRowHeight && largestMeasuredHeight > 0
+			? largestMeasuredHeight
+			: Math.max(largestEstimatedHeight, largestMeasuredHeight)
+		const rows = countFittingRows(usableHeight, rowHeight, rowGap)
 		const maxPageSize = Math.max(columns, options.maxPageSize || (kind === 'manga' ? 120 : 200))
 		const calculatedPageSize = Math.min(maxPageSize, columns * rows)
 
@@ -333,6 +337,7 @@ export function useAutoPageSize(
 			preferencesStore.chapterPageSize,
 			Number(toValue(options.bottomReserve)),
 			Number(toValue(options.estimatedItemHeight)),
+			options.mangaTitlePreference?.value,
 		],
 		() => {
 			largestEstimatedHeight = 0
@@ -359,6 +364,7 @@ export function useAutoPageSize(
 	return {
 		autoPageSize,
 		measurementReady,
+		automaticTitleLines,
 		recalculate: () => {
 			measurementReady.value = false
 			scheduleMeasure(0)

@@ -136,6 +136,14 @@
           </select>
         </div>
         <div class="setting-row">
+          <label for="mobile-manga-title-lines" class="setting-label">手机端漫画名称最多显示</label>
+          <select id="mobile-manga-title-lines" v-model="userConfig.mobileMangaTitleLines" class="setting-select" @change="save">
+            <option v-for="lines in mobileMangaTitleLineOptions" :key="lines" :value="lines">
+              {{ lines === 'auto' ? '自动' : lines === 'all' ? '全部' : `${lines} 行` }}
+            </option>
+          </select>
+        </div>
+        <div class="setting-row">
           <span class="setting-label">章节默认排序</span>
           <select v-model="userConfig.chapterOrder" @change="save" class="setting-select">
             <option v-for="item in chapterSortOrder" :key="item" :value="item">
@@ -333,6 +341,7 @@ import userApi from '@/api/account'
 import imageApi from '@/api/image'
 import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
+import { mobileMangaTitleLineOptions } from '@/utils/user-config'
 
 const session = useSessionStore()
 

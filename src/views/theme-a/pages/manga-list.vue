@@ -2,6 +2,7 @@
   <div class="ta-manga-list">
     <MangaListControls
       variant="a"
+      :automatic-title-lines="continuous ? feed?.automaticTitleLines ?? 1 : automaticTitleLines"
       v-model:keyword="keyword"
       :title="(continuous ? feed?.mediaName : mediaName) || '漫画列表'"
       :total="continuous ? feed?.total ?? 0 : total"
@@ -131,7 +132,7 @@ const gridEnd = ref<HTMLElement | null>(null)
 const keyword = ref('')
 const appliedKeyword = ref('')
 const order = computed({ get: () => userConfig.order, set: (v) => { userConfig.order = v } })
-const { page, pageSize, pageSizes, setPage, measurementReady } = useMangaListPagination(mediaId, gridRef, gridStart, gridEnd)
+const { page, pageSize, pageSizes, setPage, measurementReady, automaticTitleLines } = useMangaListPagination(mediaId, gridRef, gridStart, gridEnd)
 const total = ref(0)
 const loading = ref(true)
 const mediaName = ref('')

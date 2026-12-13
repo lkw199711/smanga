@@ -1,8 +1,9 @@
-import { reactive } from 'vue';
+import { computed, reactive } from 'vue';
 import { GlobalData } from '@/store/type';
 import { readScopedCookie } from '@/utils/persistence';
 import { screenType } from '@/type/store';
 import type { ReaderImagePreference } from '@/utils/reader-image-quality';
+import type { MobileMangaTitleLines } from '@/utils/user-config';
 
 export const globalData: GlobalData = reactive({
 	bookmarkList: [],
@@ -90,6 +91,7 @@ export const userConfig = reactive({
 	showPageNumber: true,
 	mangaPageSize: 0,
 	chapterPageSize: 0,
+	mobileMangaTitleLines: 'auto' as MobileMangaTitleLines,
 	openNewTab: false, // 打开新标签页
 	singleMediadirectChapterPage: true, // 单本漫画,由媒体库直接浏览章节页
 	// 条漫模式下,自动加载所有图片
@@ -103,6 +105,8 @@ export const userConfig = reactive({
 	loadCoverConcurrency: 3, // 加载封面并发数量
 	imageCacheLimit: 0, // 图片缓存数量限制，0表示无限制
 });
+
+export const mangaListTitlePreference = computed(() => config.isMobile ? userConfig.mobileMangaTitleLines : 2);
 
 export const pageSizeConfig = reactive({
 	mini: [9, 12, 15, 18, 21],

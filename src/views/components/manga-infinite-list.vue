@@ -16,7 +16,9 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import mangaApi from '@/api/manga'
 import ListSkeleton from '@/components/list-skeleton.vue'
+import { config, mangaListTitlePreference } from '@/store'
 import type { mangaType } from '@/type/manga'
+import { countFittingRows, estimateMangaRowHeight, fitMangaTitleLines, mangaCardRemSize, visibleMobileNavHeight } from '@/views/composables/manga-list-sizing'
 
 const props = defineProps<{
   mediaId: number
@@ -34,6 +36,7 @@ const loading = ref(true)
 const failed = ref(false)
 const hasMore = ref(true)
 const screenHeight = ref(0)
+const automaticTitleLines = ref<1 | 2>(1)
 const seen = new Set<number>()
 let scrollPort: HTMLElement | null = null
 let previousScrollTop = 0
@@ -60,10 +63,8 @@ function viewportBottom() {
 
 function measureScreen() {
   const top = (container.value?.getBoundingClientRect().top ?? 0) + scrollTop()
-  screenHeight.value = Math.max(1, viewportBottom() - top)
-}
-
-function measureBatchSize() {
+  const bottom = viewportBottom()
+  screenHeight.value = Math.max(1, bottom - top)
   const grid = container.value?.firstElementChild
   if (!grid) return 1
 
@@ -73,9 +74,18 @@ function measureBatchSize() {
   const columns = tracks.length || 1
   const width = tracks[0] ?? grid.clientWidth
   const rootFontSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 10
-  const rowHeight = width * 4 / 3 + 4.6 * rootFontSize
+  const cardRemSize = config.isMobile ? mangaCardRemSize(grid, rootFontSize) : rootFontSize
   const rowGap = Number.parseFloat(style.rowGap) || 0
-  const visibleRows = Math.max(1, Math.floor((screenHeight.value + rowGap) / (rowHeight + rowGap)))
+  const usableHeight = config.isMobile ? screenHeight.value - visibleMobileNavHeight(bottom) : screenHeight.value
+  const preference = mangaListTitlePreference.value
+  if (preference === 'auto') {
+    automaticTitleLines.value = fitMangaTitleLines(width, cardRemSize, usableHeight, rowGap)
+  }
+  const titleLines = preference === 'auto' ? automaticTitleLines.value : preference
+  const rowHeight = config.isMobile
+    ? estimateMangaRowHeight(width, cardRemSize, titleLines)
+    : width * 4 / 3 + 4.6 * rootFontSize
+  const visibleRows = countFittingRows(usableHeight, rowHeight, rowGap)
   return Math.min(120, columns * visibleRows)
 }
 
@@ -134,13 +144,13 @@ function refresh() {
   previousScrollTop = 0
   const scrollElement = scrollPort ?? document.scrollingElement
   if (scrollElement) scrollElement.scrollTop = 0
-  measureScreen()
   // Keep the offset stable while appending pages, including after a viewport resize.
-  pageSize = measureBatchSize()
+  pageSize = measureScreen()
   return loadMore()
 }
 
 watch(() => [props.mediaId, props.order, props.keyword, props.parentPath], refresh, { flush: 'post' })
+watch(mangaListTitlePreference, measureScreen, { flush: 'post' })
 
 onMounted(() => {
   scrollPort = findScrollPort()
@@ -157,7 +167,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', measureScreen)
 })
 
-defineExpose({ rows, total, mediaName, loading, refresh })
+defineExpose({ rows, total, mediaName, loading, refresh, automaticTitleLines })
 </script>
 
 <style scoped>

@@ -51,6 +51,7 @@ const router = createRouter({
         { path: '', redirect: { name: 'fixture' } },
         { path: 'tags', name: 't-tag-list', component: ThemeBridge, props: { page: 'tag-list' }, meta: { mobileHeaderActions: true } },
         { path: 'media/:mediaId', name: 't-manga-list', component: ThemeBridge, props: { page: 'manga-list' }, meta: { mobileHeaderActions: 'full' } },
+        { path: 'setting/user', name: 't-user-setting', component: ThemeBridge, props: { page: 'user-setting' } },
         { path: 'history', name: 't-history', component: ThemeBridge, props: { page: 'history' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'bookmark', name: 't-bookmark', component: ThemeBridge, props: { page: 'bookmark' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'collect', name: 't-collect', component: ThemeBridge, props: { page: 'collect' }, meta: { mobileHeaderActions: 'full' } },
@@ -85,6 +86,10 @@ Object.assign(window, {
     useSessionStore().role = admin ? 'admin' : 'user'
     userConfig.order = 'updateTimeDesc'
     await router.push(`/media/${mediaId}`)
+    current.value = 'route'
+  },
+  async showUserSettings() {
+    await router.push({ name: 't-user-setting' })
     current.value = 'route'
   },
   async showHistoryRoute(theme: ShellTheme, mobile: boolean) {

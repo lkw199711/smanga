@@ -11,6 +11,16 @@ export interface NormalizedUserConfig {
 	pageSizeConfig: Record<string, any>
 }
 
+export const mobileMangaTitleLineOptions = ['auto', 1, 2, 3, 4, 'all'] as const
+export type MobileMangaTitleLines = typeof mobileMangaTitleLineOptions[number]
+export type MangaTitleLines = Exclude<MobileMangaTitleLines, 'auto'>
+
+export function normalizeMobileMangaTitleLines(value: unknown): MobileMangaTitleLines {
+	if (value === 'auto' || value === 'all') return value
+	const lines = typeof value === 'string' ? Number(value) : value
+	return mobileMangaTitleLineOptions.find(option => option === lines) ?? 'auto'
+}
+
 function toRecord(value: unknown): Record<string, any> | null {
 	if (typeof value === 'string') {
 		try {

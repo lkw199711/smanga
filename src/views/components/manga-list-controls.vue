@@ -1,6 +1,8 @@
 <template>
   <ListPageControls
     class="manga-list-controls"
+    :class="{ 'manga-list-controls--full-titles': titleLines === 'all' }"
+    :style="{ '--manga-title-lines': titleLines === 'all' ? undefined : titleLines }"
     kind="manga"
     :variant="variant"
     :title="title"
@@ -23,17 +25,21 @@
       <slot name="search" :submit-search="submitSearch" :clear-keyword="clearKeyword" />
     </template>
     <template #filter><slot name="sort" /></template>
+    <span class="manga-list-controls__rem" aria-hidden="true" />
     <slot />
   </ListPageControls>
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
+import { mangaListTitlePreference } from '@/store'
 import type { BatchRow, BatchSelection } from '@/views/composables/use-batch-selection'
 import ListPageControls from './list-page-controls.vue'
 import MangaListLayoutToggle from './manga-list-layout-toggle.vue'
 
-defineProps<{
+const props = defineProps<{
   variant: 'a' | 'b' | 'd'
+  automaticTitleLines: 1 | 2
   title: string
   total: number
   appliedKeyword: string
@@ -44,6 +50,8 @@ defineProps<{
   loading: boolean
   refresh: () => unknown | Promise<unknown>
 }>()
+const titleLines = computed(() => mangaListTitlePreference.value === 'auto'
+  ? props.automaticTitleLines : mangaListTitlePreference.value)
 const keyword = defineModel<string>('keyword', { required: true })
 const emit = defineEmits<{ search: [] }>()
 
@@ -54,6 +62,14 @@ function clearKeyword() {
 </script>
 
 <style>
+.manga-list-controls__rem {
+  position: absolute;
+  width: 0;
+  height: 1rem;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .manga-list-pagination {
   display: flow-root;
   min-height: calc(8rem + max(32px, 3.6rem));

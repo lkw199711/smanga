@@ -111,7 +111,13 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
       )
       let list = []
       let count = 0
-      if (endpoint === 'manga/2780') {
+      if (endpoint === 'user-config' && request.method === 'PUT') {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const { userConfig } = JSON.parse(body)
+        recorded.mobileMangaTitleLines = userConfig.userConfig.mobileMangaTitleLines
+        return json({ userConfig })
+      } else if (endpoint === 'manga/2780') {
         const tags = ['奇幻', '冒险', '校园日常', '悬疑冒险', '单行本', '异世界'].map((tagName, index) => ({
           tagId: 201 + index, tagName, tagColor: index % 2 === 0 ? '#6366f1' : '#10b981',
         }))
@@ -196,7 +202,8 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
         count = params.keyWord ? 1 : isFeedLibrary ? feedMangaCount : 60
         list = slice(count, id => ({
           ...fixtureManga, mangaId: isFeedLibrary ? 300 + id : id,
-          mangaName: `Volume ${id}`, chapterCount: 10,
+          mangaName: params.mediaId === '78' && id === 1 ? '一部用来验证手机显示和分页容量的长标题漫画'.repeat(4) : `Volume ${id}`,
+          chapterCount: 10,
           ...(params.mediaId === '77' && { unWatched: readManga.has(id) ? 0 : 10 }),
         }))
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
@@ -1091,7 +1098,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         assert.equal(threeRows['可容纳行数'], 3)
         assert.equal(threeRows['行高来源'], '已渲染卡片')
         assert.equal(threeRows['距离三行还差(px)'], 0)
-        assert.ok(threeRows['预估行高(px)'] * 3 + threeRows['行间距(px)'] * 2 > threeRows['可用于卡片的高度(px)'])
+        assert.ok(Math.abs(threeRows['预估行高(px)'] - threeRows['实测最大行高(px)']) < 1)
         assert.equal(calls('manga').findLast(call => call.mediaId === '2').pageSize, '9')
         t.diagnostic(`390×815: ${threeRows['可用于卡片的高度(px)']}px available, ${threeRows['三行需要(px)']}px needed for three measured rows`)
       } finally {
@@ -1112,6 +1119,82 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       assert.equal(calls('manga').findLast(call => call.mediaId === '2').pageSize, '9')
       assert.ok(await evaluate('Boolean(document.querySelector(".ta-manga-list .media-pager"))'))
       assert.equal(await evaluate(`new Set([...document.querySelectorAll('.ta-grid .t-manga-card')].map(card => Math.round(card.getBoundingClientRect().top))).size`), 3)
+    })
+
+    await t.test('mobile manga titles default to the line limit that keeps page capacity and can show the full title', async () => {
+      const cards = '.manga-list-controls .t-manga-card'
+      const firstTitle = `${cards}__name`
+      const picker = '#mobile-manga-title-lines'
+      const showManga = (theme = 'A', mobile = true) => evaluate(`window.showMangaRoute('${theme}', ${mobile}, true, 78)`)
+      const clamp = () => evaluate(`getComputedStyle(document.querySelector('${firstTitle}')).webkitLineClamp`)
+      const setLines = async lines => {
+        await evaluate('window.showUserSettings()')
+        await evaluateUntil(`Boolean(document.querySelector('${picker}'))`, 'The title line setting did not render')
+        const before = calls('user-config').length
+        await change(picker, String(lines), 'change')
+        await eventually(() => calls('user-config').length > before && calls('user-config').at(-1).mobileMangaTitleLines === lines, 'The title line setting was not saved for the user')
+      }
+
+      await evaluate('window.showUserSettings()')
+      await evaluateUntil(`Boolean(document.querySelector('${picker}'))`, 'The title line setting did not render')
+      assert.equal(await evaluate(`document.querySelector('${picker}').value`), 'auto')
+      assert.deepEqual(await evaluate(`Array.from(document.querySelector('${picker}').options, option => option.text.trim())`),
+        ['自动', '1 行', '2 行', '3 行', '4 行', '全部'])
+
+      await viewport(390, 815)
+      for (const theme of ['A', 'B', 'D']) {
+        await showManga(theme)
+        await evaluateUntil(`document.querySelectorAll('${cards}').length === 9 && Boolean(document.querySelector('.manga-list-controls .media-pager'))`, `${theme} should choose one line and fit three rows`)
+        assert.deepEqual(await evaluate(`(() => {
+          const title = document.querySelector('${firstTitle}')
+          const style = getComputedStyle(title)
+          return [style.webkitLineClamp, style.textOverflow, title.scrollHeight > title.clientHeight]
+        })()`), ['1', 'ellipsis', true])
+      }
+
+      await viewport(390, 890)
+      await eventually(async () => (await clamp()) === '2', 'The taller viewport should allow two lines')
+      await evaluateUntil(`document.querySelectorAll('${cards}').length === 9 && Boolean(document.querySelector('.manga-list-controls .media-pager'))`, 'Two lines should still fit three rows')
+      await viewport(390, 815)
+      await eventually(async () => (await clamp()) === '1', 'Returning to the shorter viewport should restore one line')
+
+      const layoutToggle = '.sd-mobile-header .manga-list-layout-toggle'
+      await click(layoutToggle)
+      await evaluateUntil('Boolean(document.querySelector(".manga-infinite-list .t-manga-card__name"))', 'The infinite manga list did not load')
+      await viewport(390, 890)
+      await eventually(async () => (await clamp()) === '2', 'The infinite list should also fit two lines in the taller viewport')
+      await click(layoutToggle)
+
+      await viewport(390, 815)
+      await setLines(1)
+      await showManga()
+      await evaluateUntil(`document.querySelectorAll('${cards}').length === 9`, 'One explicit line should leave room for nine cards')
+      assert.equal(await clamp(), '1')
+
+      await setLines(3)
+      await showManga()
+      await evaluateUntil(`document.querySelectorAll('${cards}').length === 6 && Boolean(document.querySelector('.manga-list-controls .media-pager'))`, 'The longer mobile title should be reflected in pagination')
+      assert.equal(await clamp(), '3')
+
+      await setLines('all')
+      await showManga()
+      await evaluateUntil(`(() => {
+        const title = document.querySelector('${firstTitle}')
+        return title && title.clientHeight > 4 * parseFloat(getComputedStyle(title).lineHeight)
+          && Boolean(document.querySelector('.manga-list-controls .media-pager'))
+      })()`, 'The full title should be taller than the fixed line limits')
+      assert.deepEqual(await evaluate(`(() => {
+        const title = document.querySelector('${firstTitle}')
+        const style = getComputedStyle(title)
+        return [style.webkitLineClamp, style.maxHeight, style.textOverflow, title.scrollHeight === title.clientHeight]
+      })()`), ['none', 'none', 'clip', true])
+
+      await viewport(1280, 800)
+      await showManga('A', false)
+      await evaluateUntil(`Boolean(document.querySelector('.sa-main ${firstTitle}'))`, 'Desktop manga names did not render')
+      assert.equal(await clamp(), '2')
+
+      await setLines('auto')
     })
 
     await t.test('automatically sized manga pages fit with their pager', async () => {

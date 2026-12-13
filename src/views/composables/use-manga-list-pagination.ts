@@ -1,4 +1,5 @@
 import { computed, shallowRef, watch, type Ref } from 'vue'
+import { mangaListTitlePreference } from '@/store'
 import { themeListKeys } from '@/views/stores/list-state'
 import { useAutoPageSize, type AutoPageSizeMeasurement } from './use-auto-page-size'
 import { useThemeListPagination } from './use-list-state'
@@ -14,11 +15,11 @@ export function useMangaListPagination(
   gridEnd: Ref<HTMLElement | null>,
 ) {
   const measurement = shallowRef<AutoPageSizeMeasurement>()
-  const { autoPageSize, measurementReady } = useAutoPageSize(grid, {
+  const { autoPageSize, measurementReady, automaticTitleLines } = useAutoPageSize(grid, {
     kind: 'manga',
     layoutHeader: gridStart,
     layoutFooter: gridEnd,
-    mangaDetailsHeight: 6.4,
+    mangaTitlePreference: mangaListTitlePreference,
     preferMeasuredRowHeight: true,
     useLayoutViewport: true,
     onMeasure: (result) => { measurement.value = result },
@@ -81,5 +82,5 @@ export function useMangaListPagination(
     console.info(`[漫画列表容量] ${summary}，请求每页 ${requestedPageSize} 条`, details)
   }, { flush: 'post' })
 
-  return { ...pagination, measurementReady }
+  return { ...pagination, measurementReady, automaticTitleLines }
 }

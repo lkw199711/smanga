@@ -21,7 +21,7 @@ import userApi from './api/account';
 import useBrowseStore from './store/browse';
 import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
-import { normalizeUserConfigPayload } from '@/utils/user-config';
+import { normalizeMobileMangaTitleLines, normalizeUserConfigPayload } from '@/utils/user-config';
 import ThemeAlertDialog from '@/views/components/theme-alert-dialog.vue';
 import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
@@ -134,6 +134,7 @@ async function get_setting() {
 
 	// 使用数据库用户设置，覆盖当前设置
 	Object.assign(userConfig, configValue.userConfig, {
+		mobileMangaTitleLines: normalizeMobileMangaTitleLines(configValue.userConfig.mobileMangaTitleLines),
 		readImageQuality: readerImagePreference(configValue.userConfig.readImageQuality),
 		readImageCustomWidth: readerCustomWidth(configValue.userConfig.readImageCustomWidth),
 		readImageCustomQuality: readerCustomQuality(configValue.userConfig.readImageCustomQuality),
