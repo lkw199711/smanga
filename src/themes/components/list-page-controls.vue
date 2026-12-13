@@ -8,7 +8,7 @@
       }">
         <div class="list-page-header-main" :inert="filterOpen">
           <div class="list-page-header-track">
-            <div class="list-page-header-title" :inert="batch.active.value">
+            <div class="list-page-header-title" :class="{ 'list-page-header-title--search': mobileInlineSearch }" :inert="batch.active.value">
               <button
                 v-if="mobileMenuOpen !== null"
                 type="button"
@@ -19,7 +19,10 @@
                 @click="toggleMenu"
               >☰</button>
               <h1 :title="title">{{ title }}</h1>
-              <span v-if="total > 0" class="list-page-count" :title="countLabel">{{ total }}</span>
+              <span v-if="total > 0 && !countBesideTabs" class="list-page-count" :title="countLabel">{{ total }}</span>
+              <div v-if="mobileInlineSearch" class="list-page-search-field">
+                <slot name="inlineSearch" :disabled="batch.active.value || filterOpen" />
+              </div>
               <slot name="actions" :mobile="mobile" :disabled="batch.active.value || filterOpen" />
               <button
                 v-if="hasFilterControls"
@@ -34,15 +37,15 @@
                 :disabled="batch.active.value || filterOpen"
                 @click="openFilter"
               >
-                <svg v-if="variant === 'd'" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-                </svg>
-                <span v-else :class="`${filterToggleClass}-icon`" aria-hidden="true">🔎</span>
+                <ListPageFilterIcon :variant="variant" />
                 <span class="list-page-filter-label">{{ filterButtonLabel }}</span>
                 <span v-if="hasFilter" :class="`t${variant}-filter-dot`" aria-hidden="true"></span>
               </button>
             </div>
             <div ref="selectionTarget" class="list-page-header-selection" role="group" aria-label="多选控制" :inert="!batch.active.value" />
+          </div>
+          <div v-if="!mobile && slots.inlineSearch" class="list-page-search-field list-page-inline-search">
+            <slot name="inlineSearch" :disabled="batch.active.value || filterOpen" />
           </div>
           <BatchToolbar
             :kind="kind"
@@ -74,15 +77,13 @@
             </slot>
           </div>
           <button type="button" class="list-page-filter-button" :class="filterToggleClass" :disabled="!filterOpen" @click="closeFilter">
-            <svg v-if="variant === 'd'" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
-            </svg>
-            <span v-else :class="`${filterToggleClass}-icon`" aria-hidden="true">🔎</span>
+            <ListPageFilterIcon :variant="variant" />
             <span>退出</span>
           </button>
         </div>
-        <div v-if="mobile && slots.persistent" class="list-page-header-persistent">
+        <div v-if="mobile && slots.persistent" class="list-page-header-persistent" :class="{ 'list-page-header-persistent--count': countBesideTabs && total > 0 }">
           <slot name="persistent" :mobile="true" />
+          <span v-if="countBesideTabs && total > 0" class="list-page-count" :title="countLabel">{{ total }}</span>
         </div>
       </div>
     </Teleport>
@@ -114,6 +115,7 @@ import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, useId, use
 import { mobileHeaderActionsKey, mobileHeaderMenuKey } from '@/themes/composables/use-mobile-header-actions'
 import type { BatchKind, BatchRow, BatchSelection } from '@/themes/composables/use-batch-selection'
 import BatchToolbar from './batch-toolbar.vue'
+import ListPageFilterIcon from './list-page-filter-icon.vue'
 
 const props = withDefaults(defineProps<{
   variant: 'a' | 'b' | 'd'
@@ -121,7 +123,7 @@ const props = withDefaults(defineProps<{
   total: number
   kind: BatchKind
   countLabel: string
-  filterLabel: string
+  filterLabel?: string
   filterButtonLabel?: string
   filterPanelLabel?: string
   hasFilter?: boolean
@@ -130,13 +132,15 @@ const props = withDefaults(defineProps<{
   scope: string
   loading: boolean
   refresh: () => unknown | Promise<unknown>
-}>(), { filterButtonLabel: '筛选' })
+}>(), { filterButtonLabel: '筛选', filterLabel: '筛选' })
 const slots = useSlots()
 const hasFilterControls = Boolean(slots.search || slots.filter)
 const emit = defineEmits<{ search: [] }>()
 const mobileHeaderActions = inject(mobileHeaderActionsKey, null)
 const mobileMenuOpen = inject(mobileHeaderMenuKey, null)
 const mobile = mobileHeaderActions !== null
+const mobileInlineSearch = mobile && Boolean(slots.inlineSearch)
+const countBesideTabs = mobileInlineSearch && Boolean(slots.persistent)
 const filterId = useId()
 const filterOpen = ref(false)
 const panelOpen = computed(() => (filterOpen.value && Boolean(slots.filter)) || props.batch.active.value)
@@ -238,7 +242,13 @@ function submitSearch() {
   border: 0;
 }
 
-.list-page-header-persistent { grid-row: 2; min-width: 0; }
+.list-page-header-persistent { min-width: 0; }
+.list-page-header-persistent--count {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+}
 .list-page-secondary { margin-bottom: 1.8rem; }
 
 .list-page-header-main,
@@ -256,6 +266,8 @@ function submitSearch() {
 .list-page-header--filter .list-page-header-search { transform: translateX(0); opacity: 1; }
 .list-page-header-search > button { flex-shrink: 0; white-space: nowrap; }
 .list-page-search-field { flex: 1; min-width: 0; }
+.list-page-inline-search { flex: 0 1 clamp(20rem, 52%, 56rem); }
+.list-page-header--batch .list-page-inline-search { flex-basis: clamp(18rem, 38%, 34rem); }
 .list-page-filter-heading { font-weight: 600; }
 .list-page-header--mobile .list-page-header-main,
 .list-page-header--mobile .list-page-header-search { gap: 0.5rem; }
@@ -281,6 +293,7 @@ function submitSearch() {
 
 .list-page-header-title { gap: 0.8rem; }
 .list-page-header--mobile .list-page-header-title { gap: 0.5rem; }
+.list-page-header-title--search { transition: none; }
 .list-page-header-title > button { flex-shrink: 0; }
 .list-page-header-selection { transform: translateX(100%); opacity: 0; overflow-x: auto; scrollbar-width: none; }
 .list-page-header--batch .list-page-header-title { transform: translateX(-100%); opacity: 0; }
@@ -311,6 +324,13 @@ function submitSearch() {
 .list-page-header--mobile h1 {
   font-size: 1.7rem;
   line-height: 1.5;
+}
+
+.list-page-header-title--search h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
 
 .list-page-count {

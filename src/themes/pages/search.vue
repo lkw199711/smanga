@@ -4,25 +4,23 @@
     :class="`search-page--${toolbarVariant}`"
     :variant="toolbarVariant"
     :kind="tab"
-    :title="batchKeyword ? `搜索「${batchKeyword}」` : '搜索'"
+    :title="searched ? '搜索结果' : '搜索'"
     :total="loading ? 0 : count"
     :count-label="`共 ${count} 条${resultType}结果`"
-    :filter-label="`筛选${resultType}结果`"
-    :filter-button-label="batchKeyword ? '筛选' : '搜索'"
-    :has-filter="Boolean(batchKeyword)"
     :batch="batch"
     :rows="list"
     :scope="batchKeyword"
     :loading="loading"
     :refresh="refreshBatch"
-    @search="submitSearch"
   >
-    <template #search="{ submitSearch: applySearch }">
+    <template #inlineSearch="{ disabled }">
       <ListPageSearch
         v-model="keyword"
+        :variant="toolbarVariant"
         :label="`搜索${resultType}`"
-        :placeholder="`输入关键词搜索${resultType}`"
-        @search="applySearch"
+        :placeholder="`搜索${resultType}`"
+        :disabled="disabled"
+        @search="submitSearch"
         @clear="submitSearch"
       />
     </template>

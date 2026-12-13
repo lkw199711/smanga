@@ -1,13 +1,22 @@
 <template>
   <form class="list-page-search" @submit.prevent="emit('search')">
-    <input v-model="keyword" :aria-label="label" :placeholder="placeholder" enterkeyhint="search" maxlength="200" />
-    <button v-if="keyword" type="button" class="list-page-search-clear" aria-label="清空搜索" @click="clear">×</button>
-    <button type="submit" class="list-page-action">搜索</button>
+    <input v-model="keyword" :aria-label="label" :placeholder="placeholder" :disabled="disabled" enterkeyhint="search" maxlength="200" />
+    <button v-if="keyword" type="button" class="list-page-search-clear" aria-label="清空搜索" :disabled="disabled" @click="clear">×</button>
+    <button
+      type="submit"
+      :class="variant ? `list-page-search-submit t${variant}-filter-toggle` : 'list-page-action'"
+      :disabled="disabled"
+    >
+      <ListPageFilterIcon v-if="variant" :variant="variant" />
+      <span>搜索</span>
+    </button>
   </form>
 </template>
 
 <script setup lang="ts">
-defineProps<{ label: string; placeholder: string }>()
+import ListPageFilterIcon from './list-page-filter-icon.vue'
+
+defineProps<{ label: string; placeholder: string; disabled?: boolean; variant?: 'a' | 'b' | 'd' }>()
 
 const keyword = defineModel<string>({ required: true })
 const emit = defineEmits<{ search: []; clear: [] }>()
@@ -51,4 +60,7 @@ function clear() {
   font: inherit;
   cursor: pointer;
 }
+.list-page-search-submit { white-space: nowrap; }
+.list-page-search-submit:disabled,
+.list-page-search-clear:disabled { opacity: 0.48; cursor: default; }
 </style>

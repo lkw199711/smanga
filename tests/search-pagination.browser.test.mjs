@@ -273,7 +273,6 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       assert.deepEqual(searchRequestsSince(start), [[text, 'manga', anchored, newSize]])
 
       const clamp = 'clamp'
-      await click('.list-page-header button[aria-label="筛选"]')
       await change(searchBar + ' input', clamp)
       const submit = searchCalls().length
       await click(searchBar + ' button[type=submit]')
@@ -313,22 +312,44 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       assert.equal(searchCalls().at(-1).page, '1')
     })
 
-    await t.test('modern search uses the shared filters and selection controls in A, B, and D', async () => {
-      for (const [theme, width] of [['A', 320], ['B', 1280], ['D', 390], ['A', 1280], ['B', 390], ['D', 1280]]) {
+    await t.test('modern search shows an inline search form and shared selection controls in A, B, and D', async () => {
+      for (const [theme, width] of [['A', 320], ['B', 1280], ['D', 320], ['A', 1280], ['B', 320], ['D', 1280]]) {
         const mobile = width < 768
         await viewport(width, 780)
         await evaluate('window.setSearchAdmin(false)')
         await showSearch(theme, '', mobile)
         const header = `${mobile ? `.s${theme.toLowerCase()}-mobile-header` : '.search-page'} .list-page-header`
         const search = `${header} .list-page-search`
-        const filter = `${header} button[aria-label="筛选"]`
         const batch = `${header} .batch-toolbar-trigger button`
         const tabs = `${mobile ? header : '.search-page .list-page-secondary'} .search-tabs`
         const mangaTab = `${tabs} button:first-child`
         const chapterTab = `${tabs} button:last-child`
 
-        await evaluateUntil(`Boolean(document.querySelector('${header} button[aria-label="搜索"]'))`, `${theme} search controls did not mount`)
+        const searchFitsToolbar = `(() => {
+          const toolbar = document.querySelector('${header} .list-page-header-main')
+          const form = document.querySelector('${search}')
+          if (!toolbar?.contains(form) || form.closest('[inert]')) return false
+          const outer = toolbar.getBoundingClientRect()
+          const input = form.querySelector('input').getBoundingClientRect()
+          const button = form.querySelector('button[type=submit]')
+          const submit = button.getBoundingClientRect()
+          return button.classList.contains('t${theme.toLowerCase()}-filter-toggle')
+            && button.querySelector('[aria-hidden="true"]').getBoundingClientRect().width > 0
+            && button.lastElementChild.textContent === '搜索' && button.lastElementChild.getBoundingClientRect().width > 0
+            && input.width >= 64 && submit.width > 0 && input.right <= submit.left
+            && input.left >= outer.left && submit.right <= outer.right
+            && submit.top >= outer.top && submit.bottom <= outer.bottom
+        })()`
+        await evaluateUntil(searchFitsToolbar, `${theme} inline search did not fit on the main header row`)
+        assert.equal(await evaluate(`document.querySelector('${header} .list-page-filter-button, ${header} .list-page-header-search') === null`), true)
         if (!mobile) {
+          const searchWidth = () => evaluate(`document.querySelector('${search}').getBoundingClientRect().width`)
+          const desktopWidth = await searchWidth()
+          assert.ok(desktopWidth >= 460 && desktopWidth <= 560, `${theme} search form should be wider on desktop`)
+          await viewport(900, 780)
+          await evaluateUntil(searchFitsToolbar, `${theme} search form should fit a narrower desktop window`)
+          assert.ok(await searchWidth() < desktopWidth - 80, `${theme} search form should scale with the available space`)
+          await viewport(width, 780)
           assert.ok(await evaluate(`(() => {
             const toolbar = document.querySelector('${header}')
             const selector = document.querySelector('${tabs} .t-segmented-tabs')
@@ -338,24 +359,29 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
           })()`), 'Desktop search tabs should sit below a transparent toolbar with spacing')
         }
         await click(mangaTab)
-        await click(`${header} button[aria-label="搜索"]`)
         const text = `shared-${theme}-${width}`
         await change(`${search} input`, ` ${text} `)
-        await click(`${search} button[type=submit]`)
+        if (theme === 'A' && mobile) {
+          await evaluate(`document.querySelector('${search} input').focus()`)
+          const enter = { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 }
+          await send('Input.dispatchKeyEvent', { ...enter, type: 'keyDown', text: '\r', unmodifiedText: '\r' })
+          await send('Input.dispatchKeyEvent', { ...enter, type: 'keyUp' })
+          await eventually(() => searchCalls().at(-1)?.searchText === text, 'Enter did not submit the inline search')
+        } else {
+          await click(`${search} button[type=submit]`)
+        }
         await firstResult(searchManga, `${text} manga 1`)
         assert.equal(searchCalls().at(-1).searchText, text)
         assert.equal(searchCalls().at(-1).page, '1')
-        assert.equal(await evaluate(`document.querySelector('${header} h1').textContent`), `搜索「${text}」`)
+        assert.equal(await evaluate(`document.querySelector('${header} h1').textContent`), '搜索结果')
         assert.equal(await evaluate(`document.querySelector('${header} .list-page-count').textContent`), '180')
-        assert.equal(await evaluate(`document.querySelector('${filter}').getAttribute('aria-expanded')`), 'false')
         assert.equal(await evaluate(`Boolean(document.querySelector('${batch}'))`), false)
 
-        await click(filter)
         await change(`${search} input`, 'unsubmitted-keyword')
-        await click(`${header} .list-page-header-search > button`)
         await evaluate('window.setSearchAdmin(true)')
+        await evaluateUntil(searchFitsToolbar, `${theme} inline search did not fit next to multi-select`)
         await click(batch)
-        assert.equal(await evaluate(`document.querySelector('${filter}').disabled`), true)
+        assert.equal(await evaluate(`document.querySelector('${search} input').disabled`), true)
         await click(`${header} button[aria-label="全选当前页"]`)
         assert.equal(await evaluate('document.querySelectorAll(".search-grid [data-batch-selected=true]").length'), Number(searchCalls().at(-1).pageSize))
         assert.equal(await evaluate('document.querySelector(".search-page .batch-toolbar-panel .list-page-action--danger").textContent'), '删除')
@@ -365,7 +391,7 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
         assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
         assert.equal(await evaluate('document.querySelectorAll(".search-page [data-batch-selected=true]").length'), 0)
 
-        await click(filter)
+        assert.equal(await evaluate(`document.querySelector('${search} input').disabled`), false)
         assert.equal(await evaluate(`document.querySelector('${search} input').getAttribute('aria-label')`), '搜索章节')
         assert.equal(await evaluate(`document.querySelector('${chapterTab}').closest('[inert]') === null`), true)
         const beforeClear = searchCalls().length
