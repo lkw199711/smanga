@@ -1,0 +1,31 @@
+.list-page-action {
+  appearance: none;
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 3.2rem;
+  padding: 0.35rem 1rem;
+  border: 1px solid var(--list-control-border);
+  border-radius: 999px;
+  color: var(--list-control-text);
+  background: color-mix(in srgb, var(--list-control-text) 4%, var(--list-control-bg));
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.list-page-action:disabled { opacity: 0.48; cursor: default; }
+.list-page-action:focus-visible { outline: 2px solid var(--list-control-accent); outline-offset: 2px; }
+.list-page-action:hover:not(:disabled),
+.list-page-action[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--list-control-accent) 40%, var(--list-control-border));
+  background: color-mix(in srgb, var(--list-control-accent) 12%, var(--list-control-bg));
+  color: var(--list-control-accent);
+}
+.list-page-action--danger { color: var(--el-color-danger, #dc2626); }

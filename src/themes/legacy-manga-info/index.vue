@@ -181,57 +181,82 @@
 
       <section class="chapter-section" aria-labelledby="chapter-section-title">
         <header class="chapter-toolbar">
-          <div>
-            <p class="section-eyebrow">目录</p>
-            <div class="chapter-title-line">
-              <h2 id="chapter-section-title">章节目录</h2>
-              <span>{{ chapterList.length }} 章</span>
+          <div class="chapter-toolbar-main">
+            <div>
+              <p class="section-eyebrow">目录</p>
+              <div class="chapter-title-line">
+                <h2 id="chapter-section-title">章节目录</h2>
+                <span>{{ chapterList.length }} 章</span>
+              </div>
+            </div>
+
+            <div class="chapter-controls">
+              <div class="view-switch" aria-label="章节显示方式">
+                <button
+                  type="button"
+                  :class="{active: userConfig.simpleChapterView}"
+                  :aria-pressed="userConfig.simpleChapterView"
+                  @click="userConfig.simpleChapterView = true">
+                  简洁
+                </button>
+                <button
+                  type="button"
+                  :class="{active: !userConfig.simpleChapterView}"
+                  :aria-pressed="!userConfig.simpleChapterView"
+                  @click="userConfig.simpleChapterView = false">
+                  图文
+                </button>
+              </div>
+
+              <label class="order-switch">
+                <span>{{ chapterListDesc ? '倒序' : '正序' }}</span>
+                <button
+                  type="button"
+                  class="order-toggle"
+                  :class="{ 'is-on': chapterListDesc }"
+                  role="switch"
+                  :aria-checked="chapterListDesc"
+                  :aria-label="$t('mangaInfo.reverseOrder')"
+                  @click="chapterListDesc = !chapterListDesc"
+                >
+                  <span class="order-toggle-dot" />
+                </button>
+              </label>
+
+              <BatchToolbar
+                :batch="batch"
+                kind="chapter"
+                :rows="chapterList"
+                :scope="mangaId"
+                :owner-manga-id="Number(mangaInfo.mangaId) || 0"
+                :selection-target="chapterBatchActions"
+                :panel-target="chapterBatchActions"
+                trigger-class="list-page-action"
+                :refresh="async () => { await render_meta(); await render_chapter_list() }"
+              />
             </div>
           </div>
-
-          <div class="chapter-controls">
-            <div class="view-switch" aria-label="章节显示方式">
-              <button
-                type="button"
-                :class="{active: userConfig.simpleChapterView}"
-                :aria-pressed="userConfig.simpleChapterView"
-                @click="userConfig.simpleChapterView = true">
-                简洁
-              </button>
-              <button
-                type="button"
-                :class="{active: !userConfig.simpleChapterView}"
-                :aria-pressed="!userConfig.simpleChapterView"
-                @click="userConfig.simpleChapterView = false">
-                图文
-              </button>
-            </div>
-
-            <label class="order-switch">
-              <span>{{ chapterListDesc ? '倒序' : '正序' }}</span>
-              <button
-                type="button"
-                class="order-toggle"
-                :class="{ 'is-on': chapterListDesc }"
-                role="switch"
-                :aria-checked="chapterListDesc"
-                :aria-label="$t('mangaInfo.reverseOrder')"
-                @click="chapterListDesc = !chapterListDesc"
-              >
-                <span class="order-toggle-dot" />
-              </button>
-            </label>
+          <div
+            v-show="batch.active.value"
+            class="chapter-batch-actions"
+            :class="{
+              'list-page-panel list-page-panel--mobile': config.isMobile,
+              'list-page-panel--open': config.isMobile && batch.active.value,
+            }"
+            role="group"
+            aria-label="章节多选操作"
+          >
+            <div ref="chapterBatchActions" class="chapter-batch-controls" />
+            <button
+              v-if="config.isMobile"
+              type="button"
+              class="list-page-action"
+              :disabled="batch.locked.value"
+              @click="batch.exit()"
+            >退出</button>
           </div>
         </header>
 
-        <BatchToolbar
-          :batch="batch"
-          kind="chapter"
-          :rows="chapterList"
-          :scope="mangaId"
-          :owner-manga-id="Number(mangaInfo.mangaId) || 0"
-          :refresh="async () => { await render_meta(); await render_chapter_list() }"
-        />
         <div class="chapter-list chapter-list--simple" v-if="userConfig.simpleChapterView">
           <chapterSimple
             v-for="(i, k) in chapterList" v-batch-item="batch.item('chapter', i)"
@@ -323,6 +348,7 @@ import ThemeContextMenu from '@/themes/components/theme-context-menu.vue';
 import { openThemeContextMenu } from '@/themes/context-menu';
 import { useThemeUiStore } from '@/store/theme-ui';
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state';
+import '@/themes/components/list-page-panel.css';
 const browse: any = useBrowseStore();
 const navigation = useNavigationStore();
 const themeUi = useThemeUiStore();
@@ -687,6 +713,7 @@ function update_tags(tagsParams: tagItemType[]) {
 }
 
 const batch = useBatchSelection()
+const chapterBatchActions = ref<HTMLElement | null>(null)
 </script>
 
 <style lang="less" scoped>
@@ -1227,17 +1254,48 @@ const batch = useBatchSelection()
 }
 
 .chapter-toolbar {
+  --list-control-bg: var(--s-back-soft-original, #f9f9f9);
+  --list-control-text: @s-back-text;
+  --list-control-border: @s-border;
+  --list-control-accent: @s-primary;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 2rem;
   width: 100%;
   max-width: 112rem;
   padding: 1.6rem 2rem;
   border: 1px solid @s-border;
   border-radius: 1.4rem;
   background: var(--s-back-soft-original, #f9f9f9);
+}
+
+.chapter-toolbar-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.chapter-batch-actions,
+.chapter-batch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.chapter-batch-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+.chapter-batch-actions:not(.list-page-panel--mobile) {
+  margin-top: 1.2rem;
+  padding-top: 1.2rem;
+  border-top: 1px solid @s-border;
+}
+
+.chapter-batch-actions.list-page-panel--mobile {
+  min-height: calc(5.6rem + env(safe-area-inset-bottom, 0px));
+  padding-block: 0.6rem max(0.6rem, env(safe-area-inset-bottom));
 }
 
 .chapter-title-line {
@@ -1637,19 +1695,45 @@ const batch = useBatchSelection()
   }
 
   .chapter-toolbar {
+    padding: 1.5rem;
+  }
+
+  .chapter-toolbar-main {
     align-items: flex-start;
     flex-direction: column;
     gap: 1.4rem;
-    padding: 1.5rem;
   }
 
   .chapter-controls {
     width: 100%;
     justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem;
   }
+
+  .chapter-toolbar :deep(.list-page-action) {
+    padding-inline: 0.6rem;
+    font-size: 1.2rem;
+  }
+
+  .chapter-batch-actions,
+  .chapter-batch-controls,
+  .chapter-batch-actions :deep(.batch-toolbar-selection) {
+    gap: 0.4rem;
+  }
+
+  .chapter-batch-actions :deep(.batch-toolbar-count) { font-size: 1.2rem; }
+  .chapter-batch-actions :deep(.batch-toolbar-count-unit) { display: none; }
 
   .banner-toomics {
     height: 10rem;
+  }
+}
+
+@media (max-width: 37.4rem) {
+  .view-switch button {
+    min-width: 4rem;
+    padding-inline: 0.6rem;
   }
 }
 </style>

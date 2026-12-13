@@ -51,6 +51,10 @@ async function eventually(check, message) {
 }
 
 function fixtureServer(outDir, requests, tagFixture, feedFixture) {
+  const directoryChapters = [1, 2, 3].map(number => ({
+    ...fixtureChapter, chapterId: 27800 + number, mangaId: 2780, mediaId: 1,
+    chapterNumber: number, chapterName: `Directory chapter ${number}`,
+  }))
   let historyRows = Array.from({ length: 26 }, (_, index) => ({
     ...fixtureChapter,
     mangaId: 500 + index,
@@ -104,7 +108,14 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
       )
       let list = []
       let count = 0
-      if (endpoint === 'tag') {
+      if (endpoint === 'manga/2780') {
+        return json({ ...fixtureManga, mangaId: 2780, mediaId: 1, chapterCount: directoryChapters.length, metas: [], tags: [] })
+      } else if (endpoint === 'chapter-first' && params.mangaId === '2780') {
+        return json(directoryChapters[0])
+      } else if (endpoint === 'chapter' && params.mangaId === '2780') {
+        list = params.order.endsWith('Desc') ? directoryChapters.toReversed() : directoryChapters
+        count = list.length
+      } else if (endpoint === 'tag') {
         if (tagFixture.delay) await delay(tagFixture.delay)
         if (tagFixture.failed) return json(null, 503)
         list = Array.from({ length: 205 }, (_, index) => ({
@@ -309,6 +320,77 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
     await viewport(390, 680)
     await send('Page.navigate', { url: 'http://127.0.0.1:' + server.address().port + '/' + fixturePath })
     await evaluateUntil('document.querySelectorAll(".test-library [style*=blob]").length === 2', 'Library covers never loaded')
+
+    await t.test('manga detail docks chapter selection in the mobile navigation area and keeps it inline on desktop', async () => {
+      const toolbar = '.chapter-section .chapter-toolbar'
+      const trigger = `${toolbar} .chapter-controls .batch-toolbar-trigger button`
+      const actions = `${toolbar} .chapter-batch-actions`
+      const chapter = '.chapter-section .chapter-list .chapter'
+      const selected = () => evaluate(`document.querySelectorAll('${chapter}[data-batch-selected="true"]').length`)
+
+      for (const [theme, width] of [['A', 1280], ['A', 320], ['B', 320], ['D', 320]]) {
+        const mobile = width < 768
+        const nav = `.s${theme.toLowerCase()}-mobile-nav-bar`
+        await viewport(width, 780)
+        await evaluate(`window.showMangaDetailRoute('${theme}', ${mobile}, true)`)
+        await evaluateUntil(`document.querySelectorAll('${chapter}').length === 3`, `${theme} chapter directory did not load`)
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('${trigger}')).display`), 'inline-flex')
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('${actions}')).display`), 'none')
+        await click(trigger)
+        const layout = await evaluate(`(() => {
+          const directory = document.querySelector('${toolbar}').getBoundingClientRect()
+          const primary = document.querySelector('${trigger}').getBoundingClientRect()
+          const row = document.querySelector('${actions}')
+          const { top, bottom, left, right, width } = row.getBoundingClientRect()
+          const rowStyle = getComputedStyle(row)
+          const buttons = [...row.querySelectorAll('button')].map(button => button.getBoundingClientRect())
+          const nav = document.querySelector('${nav}')
+          const placement = nav
+            ? rowStyle.position === 'fixed' && left === 0 && right === innerWidth && bottom === innerHeight
+              && getComputedStyle(nav).opacity === '0' && getComputedStyle(nav).pointerEvents === 'none'
+            : top >= primary.bottom && bottom <= directory.bottom
+          const fits = buttons.length === (nav ? 5 : 4) && placement && rowStyle.transform === 'none'
+            && buttons.every(button => button.top === buttons[0].top && button.right <= right)
+            && !document.querySelector('.batch-toolbar-fixed')
+          return { fits, position: rowStyle.position, top, bottom, width, buttons: buttons.map(({ top, width }) => ({ top, width })) }
+        })()`)
+        assert.ok(layout.fits, `${theme} selection actions should fit their ${mobile ? 'bottom' : 'inline'} row: ${JSON.stringify(layout)}`)
+        await click(`${chapter}:first-child`)
+        assert.equal(await selected(), 1)
+        await click(`${actions} button[aria-label="全选当前页"]`)
+        assert.equal(await selected(), 3)
+        await click(`${toolbar} .view-switch button:last-child`)
+        await evaluateUntil('Boolean(document.querySelector(".chapter-section .chapter-list .chapter-image-box"))', 'Graphic chapters did not render')
+        assert.equal(await selected(), 3)
+        await click(`${actions} .list-page-action--danger`)
+        await evaluateUntil('Boolean([...document.querySelectorAll(".el-dialog__title")].find(title => title.textContent === "批量删除"))', 'Chapter batch delete dialog did not open')
+        await evaluate('[...document.querySelectorAll(".el-dialog__footer button")].find(button => button.textContent.trim() === "取消").click()')
+        if (mobile) {
+          const exit = `${actions} > button`
+          await evaluate(`(() => {
+            const main = document.querySelector('.s${theme.toLowerCase()}-mobile-main')
+            main.scrollTop = main.scrollHeight
+          })()`)
+          await evaluateUntil(`(() => {
+            const button = document.querySelector('${exit}')
+            const { left, top, width, height } = button.getBoundingClientRect()
+            return document.elementFromPoint(left + width / 2, top + height / 2)?.closest('button') === button
+          })()`, `${theme} exit should stay reachable while the chapter directory scrolls`)
+          await click(exit)
+          assert.equal(await evaluate(`getComputedStyle(document.querySelector('${nav}')).opacity`), '1')
+          assert.notEqual(await evaluate(`getComputedStyle(document.querySelector('${nav}')).pointerEvents`), 'none')
+        } else {
+          await click(trigger)
+        }
+        assert.equal(await selected(), 0)
+        assert.equal(await evaluate(`getComputedStyle(document.querySelector('${actions}')).display`), 'none')
+      }
+
+      await evaluate("window.showMangaDetailRoute('D', true, false)")
+      await evaluateUntil(`!document.querySelector('${trigger}')`, 'Chapter multi-select remained visible for a non-admin')
+      await show('library')
+      await viewport(390, 680)
+    })
 
     await t.test('shows 205 labels, real paging, and resets the page when the filter changes', async () => {
       await showTags('A')

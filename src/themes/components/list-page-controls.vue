@@ -98,7 +98,11 @@
       v-show="panelOpen"
       ref="panel"
       class="list-page-panel"
-      :class="{ 'list-page-panel--open': panelOpen, 'list-page-panel--filter': filterOpen }"
+      :class="{
+        'list-page-panel--mobile': mobile,
+        'list-page-panel--open': panelOpen,
+        'list-page-panel--filter': filterOpen,
+      }"
       :style="{ bottom: filterOpen && keyboardInset ? `${keyboardInset}px` : undefined }"
     >
       <section v-if="slots.filter" v-show="filterOpen" :id="filterId" class="list-page-filter" :aria-label="filterPanelLabel" @keydown.esc.stop="closeFilter">
@@ -116,6 +120,8 @@ import { mobileHeaderActionsKey, mobileHeaderMenuKey } from '@/themes/composable
 import type { BatchKind, BatchRow, BatchSelection } from '@/themes/composables/use-batch-selection'
 import BatchToolbar from './batch-toolbar.vue'
 import ListPageFilterIcon from './list-page-filter-icon.vue'
+import './list-page-actions.css'
+import './list-page-panel.css'
 
 const props = withDefaults(defineProps<{
   variant: 'a' | 'b' | 'd'
@@ -344,28 +350,6 @@ function submitSearch() {
   font-variant-numeric: tabular-nums;
 }
 
-.list-page-action {
-  appearance: none;
-  display: inline-flex;
-  position: relative;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 0.4rem;
-  min-height: 3.2rem;
-  padding: 0.35rem 1rem;
-  border: 1px solid var(--list-control-border);
-  border-radius: 999px;
-  color: var(--list-control-text);
-  background: color-mix(in srgb, var(--list-control-text) 4%, var(--list-control-bg));
-  font-family: inherit;
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
 .list-page-header--mobile .list-page-header-main button,
 .list-page-header--mobile .list-page-header-search > button { min-height: 3.6rem; }
 .list-page-header .batch-toolbar-trigger .el-icon { font-size: 1.4rem; }
@@ -386,65 +370,11 @@ function submitSearch() {
 
 
 }
-.list-page-action:disabled { opacity: 0.48; cursor: default; }
-.list-page-action:focus-visible { outline: 2px solid var(--list-control-accent); outline-offset: 2px; }
-.list-page-action:hover:not(:disabled),
-.list-page-action[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--list-control-accent) 40%, var(--list-control-border));
-  background: color-mix(in srgb, var(--list-control-accent) 12%, var(--list-control-bg));
-  color: var(--list-control-accent);
-}
-.list-page-action--danger { color: var(--el-color-danger, #dc2626); }
-
-.list-page-panel {
-  position: fixed;
-  z-index: 150;
-  inset: auto 1.2rem 1.2rem;
-  box-sizing: border-box;
-  width: min(100% - 2.4rem, 64rem);
-  max-height: 50vh;
-  margin-inline: auto;
-  padding: 0.35rem 0.6rem;
-  overflow-y: auto;
-  border: 1px solid var(--list-control-border);
-  border-radius: 1.4rem;
-  background: var(--list-control-bg);
-  color: var(--list-control-text);
-  box-shadow: 0 -0.3rem 2rem rgb(0 0 0 / 12%);
-}
-
-.list-page-controls--mobile .list-page-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  z-index: 105;
-  inset: auto 0 0;
-  width: 100%;
-  min-height: 7rem;
-  padding-inline: max(0.6rem, env(safe-area-inset-left)) max(0.6rem, env(safe-area-inset-right));
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
-  border-inline-width: 0;
-  border-bottom: 0;
-  border-radius: 1.4rem 1.4rem 0 0;
-}
-
-.list-page-controls--mobile .batch-toolbar-panel { gap: 0.5rem; }
-.list-page-controls--mobile .batch-toolbar-panel .list-page-action { padding-inline: 0.5rem; }
 .list-page-controls .list-page-panel--filter {
   border-radius: 0;
   box-shadow: none;
 }
 
-@supports selector(:has(*)) {
-  .list-page-controls--mobile .list-page-panel { min-height: 0; }
-
-  /* Keep the navigation height available to automatic pagination while the panel is open. */
-  :is(.style-a-mobile, .style-b-mobile, .style-d-mobile):has(.list-page-panel--open)
-    > :is(.sa-mobile-nav-bar, .sb-mobile-nav-bar, .sd-mobile-nav-bar) {
-    opacity: 0;
-    pointer-events: none;
-  }
-}
 .ta-filter-toggle {
   position: relative;
   display: inline-flex;

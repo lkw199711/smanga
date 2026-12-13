@@ -1,0 +1,45 @@
+.list-page-panel {
+  position: fixed;
+  z-index: 150;
+  inset: auto 1.2rem 1.2rem;
+  box-sizing: border-box;
+  width: min(100% - 2.4rem, 64rem);
+  max-height: 50vh;
+  margin-inline: auto;
+  padding: 0.35rem 0.6rem;
+  overflow-y: auto;
+  border: 1px solid var(--list-control-border);
+  border-radius: 1.4rem;
+  background: var(--list-control-bg);
+  color: var(--list-control-text);
+  box-shadow: 0 -0.3rem 2rem rgb(0 0 0 / 12%);
+}
+
+.list-page-panel--mobile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  z-index: 105;
+  inset: auto 0 0;
+  width: 100%;
+  min-height: 7rem;
+  padding-inline: max(0.6rem, env(safe-area-inset-left)) max(0.6rem, env(safe-area-inset-right));
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  border-inline-width: 0;
+  border-bottom: 0;
+  border-radius: 1.4rem 1.4rem 0 0;
+}
+
+.list-page-panel--mobile .batch-toolbar-panel { gap: 0.5rem; }
+.list-page-panel--mobile .batch-toolbar-panel .list-page-action { padding-inline: 0.5rem; }
+
+@supports selector(:has(*)) {
+  .list-page-panel--mobile { min-height: 0; }
+
+  /* Keep the navigation height available to automatic pagination while the panel is open. */
+  :is(.style-a-mobile, .style-b-mobile, .style-d-mobile):has(.list-page-panel--open)
+    > :is(.sa-mobile-nav-bar, .sb-mobile-nav-bar, .sd-mobile-nav-bar) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

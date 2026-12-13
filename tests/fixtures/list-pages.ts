@@ -16,6 +16,7 @@ import MangaCard from '@/themes/components/manga-card.vue'
 import ChapterItem from '@/themes/components/chapter-item.vue'
 import { resolveLayout } from '@/themes/resolver'
 import ThemeBridge from '@/themes/bridge.vue'
+import LegacyMangaInfoBridge from '@/themes/legacy-manga-info-bridge.vue'
 
 const fixtureManga = { mangaId: 1, mangaName: 'Shared manga', mangaCover: 'manga.webp', updateTime: '2025-01-01' }
 const fixtureChapter = { chapterId: 1, chapterName: 'Shared chapter', chapterCover: 'chapter.webp', updateTime: '2025-02-01' }
@@ -28,7 +29,7 @@ const Library = {
 const MangaDetail = {
   setup() {
     const route = useRoute()
-    return () => h('div', {
+    return () => route.params.mangaId === '2780' ? h(LegacyMangaInfoBridge) : h('div', {
       class: 'test-manga-detail',
       'data-manga-id': route.params.mangaId ?? route.query.mangaId,
     }, 'Manga detail')
@@ -133,6 +134,14 @@ Object.assign(window, {
     userConfig.order = 'updateTimeDesc'
     userConfig.chapterOrder = 'number'
     await router.push('/t/collect')
+    current.value = 'route'
+  },
+  async showMangaDetailRoute(theme: ShellTheme, mobile: boolean, admin: boolean) {
+    preferencesStore.setShellTheme(theme)
+    config.isMobile = mobile
+    useSessionStore().role = admin ? 'admin' : 'user'
+    userConfig.simpleChapterView = true
+    await router.push('/t/manga/2780')
     current.value = 'route'
   },
   backFromDetail() {

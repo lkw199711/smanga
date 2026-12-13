@@ -84,6 +84,7 @@ import { useBatchMarquee } from '@/themes/composables/use-batch-marquee'
 import { useColorTheme } from '@/themes/composables/use-color-theme'
 import BatchTagDialog from './batch-tag-dialog.vue'
 import { showThemeConfirm } from './theme-alert'
+import './list-page-actions.css'
 
 const props = defineProps<{
   batch: BatchSelection
