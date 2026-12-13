@@ -6,6 +6,8 @@
  * 统一在这里归一化，避免调用方各自判断结构导致配置被静默忽略。
  */
 
+import type { TagMatchMode } from '@/type/tag'
+
 export interface NormalizedUserConfig {
 	userConfig: Record<string, any>
 	pageSizeConfig: Record<string, any>
@@ -19,6 +21,10 @@ export function normalizeMobileMangaTitleLines(value: unknown): MobileMangaTitle
 	if (value === 'auto' || value === 'all') return value
 	const lines = typeof value === 'string' ? Number(value) : value
 	return mobileMangaTitleLineOptions.find(option => option === lines) ?? 'auto'
+}
+
+export function normalizeTagMatchMode(value: unknown): TagMatchMode {
+	return value === 'intersection' ? 'intersection' : 'union'
 }
 
 function toRecord(value: unknown): Record<string, any> | null {

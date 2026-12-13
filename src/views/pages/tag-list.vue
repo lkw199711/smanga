@@ -15,7 +15,7 @@
           inactive-text="并集"
           active-text="交集"
           aria-label="匹配全部所选标签"
-          @change="toggleMatchMode"
+          @change="setSessionTagMatchMode($event ? 'intersection' : 'union')"
         />
         <el-switch
           v-if="tags.length"
@@ -147,7 +147,7 @@
 <script lang="ts" setup>
 import BatchToolbar from '@/views/components/batch-toolbar.vue'
 import { refreshBatchPage, useBatchSelection } from '@/views/composables/use-batch-selection'
-import { ref, onBeforeUnmount, onMounted, computed, inject, nextTick } from 'vue'
+import { ref, onBeforeUnmount, onMounted, computed, inject, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import tagApi, { type TagListItem } from '@/api/tag'
 import ListSkeleton from '@/components/list-skeleton.vue'
@@ -163,6 +163,7 @@ import { useThemeToast } from '@/views/composables/use-theme-toast'
 import { openThemeActionSheet } from '@/views/context-menu'
 import { useSessionStore } from '@/store/session'
 import { invalidateTagCache } from '@/views/components/composables/use-tag-picker'
+import { effectiveTagMatchMode as matchMode, setSessionTagMatchMode } from '@/utils/tag-filter-mode'
 import type { TagItem } from '@/views/components/tag-filter-bar.vue'
 
 const router = useRouter()
@@ -185,7 +186,6 @@ const displayedTags = computed<TagItem[]>(() => {
 const tagsReady = ref(false)
 const selectedTagIds = computed(() => listState.tagFilter.tagIds)
 const orderBy = computed(() => listState.tagFilter.orderBy)
-const matchMode = computed(() => listState.tagFilter.match)
 const tagIds = computed(() => selectedTagIds.value.join(','))
 const gridRef = ref<HTMLElement | null>(null)
 const headerRef = ref<HTMLElement | null>(null)
@@ -204,13 +204,20 @@ const { list: mangaList, count: total, page, pageSize, pageSizes, loading, pageC
   layoutHeader: headerRef,
   useItemEstimate: true,
   immediate: Boolean(selectedTagIds.value.length),
-  loader: async ({ page, pageSize }) => {
+  loader: async ({ pageSize }) => {
     // Validate restored IDs before querying, even when the page size is fixed.
     await initialTags
     if (!active || !tagIds.value) return { list: [], count: 0 }
-    return tagApi.get_manga_by_tags(tagIds.value, page, pageSize, orderBy.value, matchMode.value)
+    return tagApi.get_manga_by_tags(tagIds.value, page.value, pageSize, orderBy.value, matchMode.value)
   },
 })
+
+watch(matchMode, (mode) => {
+  if (listState.lastTagFilterMatchMode === mode) return
+  listState.lastTagFilterMatchMode = mode
+  if (tagsReady.value && tagIds.value) void pageChange(1)
+  else page.value = 1
+}, { immediate: true })
 
 function changeTags(ids: number[]) {
   if (ids.join(',') === tagIds.value) return
@@ -222,12 +229,6 @@ function changeOrder(order: string) {
   if (order === orderBy.value) return
   listState.setTagFilter(selectedTagIds.value, order)
   void reset()
-}
-
-function toggleMatchMode() {
-  const nextMode = matchMode.value === 'union' ? 'intersection' : 'union'
-  listState.setTagFilter(selectedTagIds.value, orderBy.value, nextMode)
-  if (selectedTagIds.value.length) void reset()
 }
 
 const visibleManga = computed(() => selectedTagIds.value.length ? mangaList.value : [])

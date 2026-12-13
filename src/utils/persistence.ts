@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
 	chapterPageSize: 'chapterPageSize',
 	language: 'language',
 	pendingReaderPage: 'smanga.reader.pending-page',
+	tagFilterMatchMode: 'smanga.tag.match-mode',
 } as const
 
 function escapeRegExp(value: string) {

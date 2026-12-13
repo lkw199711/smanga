@@ -47,19 +47,19 @@ export const themeListKeys = {
  *
  * 这里只缓存“回到列表时需要恢复”的轻量 UI 状态，不缓存接口返回的数据。
  * 状态默认只存在于当前 Pinia 生命周期中：切换路由后保留，刷新页面后重置。
- * 旧主题继续使用 src/store/browse.ts，二者刻意不互相同步。
  */
 export const useThemeListStateStore = defineStore('theme-list-state', {
 	state: () => ({
 		positions: {} as Record<string, ThemeListPosition>,
-		tagFilter: { tagIds: [] as number[], orderBy: '', match: 'union' as TagMatchMode },
+		tagFilter: { tagIds: [] as number[], orderBy: '' },
+		lastTagFilterMatchMode: null as TagMatchMode | null,
 		sortTagsByHeat: false,
 		search: emptySearch(),
 	}),
 
 	actions: {
-		setTagFilter(tagIds: number[], orderBy: string, match: TagMatchMode = this.tagFilter.match) {
-			this.tagFilter = { tagIds: [...tagIds], orderBy, match }
+		setTagFilter(tagIds: number[], orderBy: string) {
+			this.tagFilter = { tagIds: [...tagIds], orderBy }
 		},
 		saveSearch(search: ThemeSearchState) {
 			this.search = search
@@ -104,7 +104,8 @@ export const useThemeListStateStore = defineStore('theme-list-state', {
 
 		clear() {
 			this.positions = {}
-			this.setTagFilter([], '', 'union')
+			this.setTagFilter([], '')
+			this.lastTagFilterMatchMode = null
 			this.sortTagsByHeat = false
 			this.resetSearch()
 		},

@@ -1,4 +1,9 @@
 {
+  "tagFilter": {
+    "defaultMode": "標籤篩選預設模式",
+    "union": "聯集（符合任一標籤）",
+    "intersection": "交集（符合全部標籤）"
+  },
   "notFound": {
     "title": "找不到頁面",
     "description": "頁面可能已移動，或連結已失效。",

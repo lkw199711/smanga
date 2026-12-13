@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import pinia from '@/store/pinia'
 import { userInfo } from '@/store'
 import { Cookies } from '@/utils'
+import { clearSessionTagMatchMode } from '@/utils/tag-filter-mode'
 import {
 	COOKIE_KEYS,
 	STORAGE_KEYS,
@@ -143,6 +144,7 @@ export const useSessionStore = defineStore('session', {
 		},
 
 		logout() {
+			clearSessionTagMatchMode()
 			// token/role 名称依赖 serverKey，必须先删它们，再删 serverKey。
 			Cookies.removeToken()
 			Cookies.removeRole()

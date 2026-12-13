@@ -4,6 +4,7 @@ import { readScopedCookie } from '@/utils/persistence';
 import { screenType } from '@/type/store';
 import type { ReaderImagePreference } from '@/utils/reader-image-quality';
 import type { MobileMangaTitleLines } from '@/utils/user-config';
+import type { TagMatchMode } from '@/type/tag';
 
 export const globalData: GlobalData = reactive({
 	bookmarkList: [],
@@ -82,6 +83,7 @@ export const userConfig = reactive({
 	// 默认排序规则
 	order: 'chapterUpdateDesc',
 	chapterOrder: 'number',
+	tagFilterMatchMode: 'union' as TagMatchMode,
 	// 翻页方向调转（触摸滑动与键盘导航）
 	pageTurningReverse: false,
 	readImageQuality: 'default' as ReaderImagePreference,
