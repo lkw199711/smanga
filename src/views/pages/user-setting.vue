@@ -151,6 +151,14 @@
             </option>
           </select>
         </div>
+        <div class="setting-row">
+          <label for="tag-filter-match-mode" class="setting-label">{{ $t('tagFilter.defaultMode') }}</label>
+          <select id="tag-filter-match-mode" v-model="tagFilterDefault" class="setting-select"
+            :disabled="savingTagFilterDefault" @change="saveTagFilterDefault">
+            <option value="union">{{ $t('tagFilter.union') }}</option>
+            <option value="intersection">{{ $t('tagFilter.intersection') }}</option>
+          </select>
+        </div>
       </div>
 
       <!-- 阅读设置 -->
@@ -330,6 +338,11 @@
   </div>
 </template>
 
+<script lang="ts">
+// A settings save may still be pending when the route mounts again.
+let pendingSettingsSave: Promise<unknown> = Promise.resolve()
+</script>
+
 <script lang="ts" setup>
 import { ref, onMounted, watch } from 'vue'
 import { userConfig, userInfo, mangaSortOrder, chapterSortOrder, pageSizeConfig } from '@/store'
@@ -341,9 +354,14 @@ import userApi from '@/api/account'
 import imageApi from '@/api/image'
 import { useSessionStore } from '@/store/session'
 import { preferencesStore } from '@/store/preferences'
+import type { TagMatchMode } from '@/type/tag'
+import { clearSessionTagMatchMode } from '@/utils/tag-filter-mode'
 import { mobileMangaTitleLineOptions } from '@/utils/user-config'
 
 const session = useSessionStore()
+const tagFilterDefault = ref(userConfig.tagFilterMatchMode)
+const savingTagFilterDefault = ref(false)
+watch(() => userConfig.tagFilterMatchMode, mode => { tagFilterDefault.value = mode })
 
 const { activeColorTheme, applyColorTheme } = useColorTheme()
 
@@ -438,14 +456,48 @@ function getSortLabel(sort: string): string {
 }
 
 // 保存设置
-async function save() {
+function persistSettings(tagFilterMatchMode?: TagMatchMode) {
+  const token = session.token
+  const request = pendingSettingsSave.then(async () => {
+    if (session.token !== token) return false
+    await userApi.update_user_config({
+      userConfig: {
+        userConfig: { ...userConfig, tagFilterMatchMode: tagFilterMatchMode ?? userConfig.tagFilterMatchMode },
+        pageSizeConfig,
+      },
+    })
+    if (session.token !== token) return false
+    if (tagFilterMatchMode !== undefined) {
+      userConfig.tagFilterMatchMode = tagFilterMatchMode
+      clearSessionTagMatchMode()
+    }
+    return true
+  })
+  pendingSettingsSave = request.catch(() => undefined)
+  return request
+}
+
+async function savePreferences(tagFilterMatchMode?: TagMatchMode) {
   try {
     preferencesStore.setLanguage(userConfig.language)
-    await userApi.update_user_config({ userConfig: { userConfig, pageSizeConfig } })
-    showSaveHint('已保存', 'success')
+    if (await persistSettings(tagFilterMatchMode)) showSaveHint('已保存', 'success')
   } catch (e) {
     console.error('保存设置失败:', e)
     showSaveHint('保存失败', 'error')
+  }
+}
+
+function save() {
+  return savePreferences()
+}
+
+async function saveTagFilterDefault() {
+  savingTagFilterDefault.value = true
+  try {
+    await savePreferences(tagFilterDefault.value)
+  } finally {
+    tagFilterDefault.value = userConfig.tagFilterMatchMode
+    savingTagFilterDefault.value = false
   }
 }
 
@@ -462,8 +514,7 @@ async function saveAll() {
     // 保存页面容量
     await savePageSize()
     // 保存用户配置
-    await userApi.update_user_config({ userConfig: { userConfig, pageSizeConfig } })
-    showSaveHint('全部设置已保存', 'success')
+    if (await persistSettings()) showSaveHint('全部设置已保存', 'success')
   } catch (e) {
     console.error('保存设置失败:', e)
     showSaveHint('保存失败', 'error')

@@ -111,11 +111,17 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
       )
       let list = []
       let count = 0
-      if (endpoint === 'user-config' && request.method === 'PUT') {
+      if (endpoint === 'client-user-config') {
+        return json({ tagFilterMatchMode: tagFixture.defaultMode })
+      } else if (endpoint === 'user-config' && request.method === 'PUT') {
         let body = ''
         for await (const chunk of request) body += chunk
         const { userConfig } = JSON.parse(body)
         recorded.mobileMangaTitleLines = userConfig.userConfig.mobileMangaTitleLines
+        recorded.tagFilterMatchMode = userConfig.userConfig.tagFilterMatchMode
+        if (tagFixture.settingsFailed) return json(null, 503)
+        await tagFixture.pendingSettingsSave
+        tagFixture.defaultMode = recorded.tagFilterMatchMode
         return json({ userConfig })
       } else if (endpoint === 'manga/2780') {
         const tags = ['奇幻', '冒险', '校园日常', '悬疑冒险', '单行本', '异世界'].map((tagName, index) => ({
@@ -283,7 +289,10 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
   const outDir = join(temp, 'site')
   const profile = join(temp, 'browser')
   const requests = []
-  const tagFixture = { deleted: new Set(), failed: false, delay: 0, limit: tagManga.length }
+  const tagFixture = {
+    deleted: new Set(), failed: false, delay: 0, limit: tagManga.length,
+    defaultMode: undefined, settingsFailed: false, pendingSettingsSave: null,
+  }
   const feedFixture = { failedPage: 0 }
   const detailFixture = { description: '', availability: undefined }
   const server = fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
@@ -330,6 +339,9 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
     const nextTagPage = '.media-pager__button[aria-label="下一页"], .media-pager .btn-next'
     const currentTagPage = () => evaluate('(document.querySelector(".media-pager__status")?.textContent.trim().split("/")[0].trim() || document.querySelector(".el-pager .is-active")?.textContent.trim())')
     const showTags = (theme, mobile = true) => evaluate(`window.showTagRoute('${theme}', ${mobile})`)
+    const tagModeSwitch = '.tm-tag-list-match .el-switch__core'
+    const tagModeLabel = () => evaluate(`document.querySelector('${tagModeSwitch} .el-switch__inner')?.textContent.trim()`)
+    const storedTagMode = () => evaluate('sessionStorage.getItem("smanga.tag.match-mode")')
     const firstTagManga = (selector, title) => evaluateUntil(
       `document.querySelector(${JSON.stringify(selector)})?.textContent.trim() === ${JSON.stringify(title)}`,
       title + ' did not render as first tag result',
@@ -722,7 +734,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         }
         await eventually(() => calls('collect-manga').at(-1)?.order === 'nameDesc', 'Manga collection sort was not submitted')
         assert.equal(calls('collect-manga').at(-1).page, '1')
-        await evaluateUntil(`!document.querySelector('${batch}').disabled`, 'Manga collection did not finish sorting')
+        await evaluateUntil(`Boolean(document.querySelector('${batch}:enabled'))`, 'Manga collection did not finish sorting')
 
         await click(batch)
         assert.ok(await tabsVisible(), 'Collection tabs disappeared during selection')
@@ -1106,8 +1118,9 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       }
     })
     async function reloadFixture() {
+      await evaluate('window.showTagRoute = undefined')
       await send('Page.reload')
-      await eventually(() => evaluate('Boolean(document.querySelector(".test-library .t-manga-card"))').catch(() => false), 'Fixture did not reload')
+      await eventually(() => evaluate('typeof window.showTagRoute === "function" && Boolean(document.querySelector(".test-library .t-manga-card"))').catch(() => false), 'Fixture did not reload')
     }
 
     await t.test('cold refresh restores three measured rows in the paginated layout', async () => {
@@ -1361,6 +1374,109 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       assert.deepEqual(calls('history/batch-read').slice(requestsBefore).map(({ target, ids }) => [target, ids]), [
         ['manga', [1, 2]], ['manga', [1, 2]], ['chapter', [1, 2]],
       ])
+    })
+
+    await t.test('tag match mode survives refresh and resets pagination across mobile and desktop themes', async () => {
+      await evaluate('window.signOut()')
+      for (const theme of ['A', 'B', 'D']) {
+        for (const [width, height] of [[390, 680], [1135, 900]]) {
+          const mobile = width < 768
+          await viewport(width, height)
+          await reloadFixture()
+          await showTags(theme, mobile)
+          await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', theme + ' tags did not render')
+          assert.equal(await tagModeLabel(), '并集')
+          assert.equal(await evaluate('Boolean(document.querySelector(".tm-tag-list-page .tm-tag-list-match"))'), !mobile)
+
+          const before = tagCalls().length
+          await click(tagModeSwitch)
+          assert.equal(await tagModeLabel(), '交集')
+          assert.equal(await storedTagMode(), 'intersection')
+          await reloadFixture()
+          await showTags(theme, mobile)
+          await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', theme + ' tags did not reload')
+          assert.equal(await tagModeLabel(), '交集')
+          assert.equal(tagCalls().length, before)
+
+          await click('.tm-tag-chip:nth-child(1)')
+          await click('.tm-tag-chip:nth-child(2)')
+          await firstTagManga(modernManga, 'Result 10')
+          assert.deepEqual([tagCalls().at(-1).match, tagCalls().at(-1).tagIds], ['intersection', '1,2'])
+          const pageSize = await nextTagPageSize()
+          await firstTagManga(modernManga, 'Result ' + (10 + pageSize))
+          await click(tagModeSwitch)
+          await firstTagManga(modernManga, 'Result 1')
+          assert.deepEqual([tagCalls().at(-1).match, tagCalls().at(-1).page], ['union', '1'])
+          assert.equal(await storedTagMode(), 'union')
+
+          await evaluate('window.signOut()')
+          assert.equal(await storedTagMode(), null)
+        }
+      }
+    })
+
+    await t.test('saving the default tag mode rolls back on failure and serializes subsequent settings saves', async () => {
+      await viewport(390, 680)
+      await reloadFixture()
+      await showTags('A')
+      await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Tags did not render')
+      await click(tagModeSwitch)
+      await click(tagModeSwitch)
+      assert.equal(await storedTagMode(), 'union')
+      await click('.tm-tag-chip:nth-child(1)')
+      await click('.tm-tag-chip:nth-child(2)')
+      await firstTagManga(modernManga, 'Result 1')
+      const pageSize = await nextTagPageSize()
+      await firstTagManga(modernManga, 'Result ' + (1 + pageSize))
+
+      await evaluate('window.showUserSettings()')
+      const picker = '#tag-filter-match-mode'
+      await evaluateUntil(`document.querySelector('${picker}')?.value === "union"`, 'Default selector was not initialized')
+      assert.equal(await evaluate(`document.querySelector('${picker}').labels[0].textContent`), '标签筛选默认模式')
+      tagFixture.settingsFailed = true
+      try {
+        await change(picker, 'intersection', 'change')
+        await evaluateUntil(
+          `Boolean(document.querySelector('.setting-save-hint--error')) && document.querySelector('${picker}').value === 'union'`,
+          'A failed save did not restore the previous default',
+        )
+        assert.equal(await storedTagMode(), 'union')
+      } finally {
+        tagFixture.settingsFailed = false
+      }
+
+      const savesBefore = calls('user-config').length
+      const { promise, resolve: releaseSave } = Promise.withResolvers()
+      tagFixture.pendingSettingsSave = promise
+      try {
+        await change(picker, 'intersection', 'change')
+        await eventually(() => calls('user-config').length === savesBefore + 1, 'The new default was not sent')
+        assert.equal(await storedTagMode(), 'union')
+        await change('#mobile-manga-title-lines', '2', 'change')
+        await click('.setting-btn-save')
+        assert.equal(calls('user-config').length, savesBefore + 1)
+      } finally {
+        releaseSave()
+        tagFixture.pendingSettingsSave = null
+      }
+
+      await evaluateUntil('document.querySelector(".setting-save-hint--success")?.textContent.trim() === "全部设置已保存"', 'Queued settings saves did not complete')
+      assert.deepEqual(calls('user-config').slice(savesBefore).map(call => call.tagFilterMatchMode), [
+        'intersection', 'intersection', 'intersection',
+      ])
+      assert.equal(await storedTagMode(), null)
+      await backToTags()
+      await firstTagManga(modernManga, 'Result 10')
+      assert.equal(await tagModeLabel(), '交集')
+      assert.deepEqual([tagCalls().at(-1).match, tagCalls().at(-1).page], ['intersection', '1'])
+
+      await evaluate('sessionStorage.setItem("smanga.tag.match-mode", "invalid")')
+      await reloadFixture()
+      await showTags('A')
+      await evaluateUntil('document.querySelectorAll(".tm-tag-chip").length === 205', 'Tags did not reload after saving the default')
+      assert.equal(await tagModeLabel(), '交集')
+      tagFixture.defaultMode = undefined
+      await evaluate('window.signOut()')
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))
