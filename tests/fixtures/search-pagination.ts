@@ -4,13 +4,10 @@ import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
 import { useSessionStore } from '@/store/session'
-import useSearchStore from '@/store/search'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
-import LegacySearch from '@/views/search/index.vue'
-import LegacyTopNav from '@/layout/components/top-nav.vue'
-import { resolveLayout } from '@/themes/resolver'
-import ThemeBridge from '@/themes/bridge.vue'
+import { resolveLayout } from '@/views/resolver'
+import ThemeBridge from '@/views/bridge.vue'
 
 const Idle = { render: () => h('div', { id: 'search-test-ready' }) }
 const MangaDetail = {
@@ -18,21 +15,18 @@ const MangaDetail = {
     const route = useRoute()
     return () => h('div', {
       class: 'test-manga-detail',
-      'data-manga-id': route.params.mangaId ?? route.query.mangaId,
-    }, [route.name === 'manga-info' ? h(LegacyTopNav) : null, 'Manga detail'])
+      'data-manga-id': route.params.mangaId,
+    }, 'Manga detail')
   },
 }
 const Reader = { render: () => h('div', { class: 'test-reader' }, 'Reader') }
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [
-    { path: '/', name: 'fixture', component: Idle },
-    { path: '/search', name: 'search', component: LegacySearch },
-    { path: '/manga-info', name: 'manga-info', component: MangaDetail, meta: { view: 'list' } },
-    { path: '/flow', name: 'flow', component: Reader },
-    { path: '/t/reader/:chapterId', name: 't-reader', component: Reader },
+    { path: '/fixture', name: 'fixture', component: Idle },
+    { path: '/reader/:chapterId', name: 't-reader', component: Reader },
     {
-      path: '/t',
+      path: '/',
       component: {
         setup() {
           const layout = computed(() => resolveLayout(preferencesStore.shellTheme))
@@ -40,6 +34,7 @@ const router = createRouter({
         },
       },
       children: [
+        { path: '', redirect: { name: 'fixture' } },
         { path: 'search', name: 't-search', component: ThemeBridge, props: { page: 'search' }, meta: { mobileHeaderActions: 'full' } },
         { path: 'manga/:mangaId', name: 't-manga-info', component: MangaDetail },
       ],
@@ -60,8 +55,7 @@ Object.assign(window, {
     config.isMobile = mobile
     config.screenType = mobile ? 'small' : 'large'
     userConfig.openNewTab = false
-    if (theme === 'Legacy') useSearchStore().submitSearch(q, 'manga')
-    await router.push(theme === 'Legacy' ? '/search' : { name: 't-search', query: { q } })
+    await router.push({ name: 't-search', query: { q } })
   },
   changeSearchKeyword(q: string) {
     return router.push({ name: 't-search', query: { q } })

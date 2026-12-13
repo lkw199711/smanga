@@ -55,8 +55,8 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
     ...fixtureChapter, chapterId: 27800 + number, mangaId: 2780, mediaId: 1,
     chapterNumber: number, chapterName: `Directory chapter ${number}`,
   }))
-  const directoryHistory = new Set([27802])
   const directoryLatests = new Map([[27802, { finish: 0, page: 3, count: 15 }]])
+  const readManga = new Set()
   let failDirectoryRead = true
   let historyRows = Array.from({ length: 26 }, (_, index) => ({
     ...fixtureChapter,
@@ -75,7 +75,7 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
   }))
   let mangaCollections = Array.from({ length: 28 }, (_, i) => ({
     ...fixtureManga,
-    collectId: i + 1,
+    collectId: 101 + i,
     mangaId: i + 1,
     mangaName: i === 0 ? fixtureManga.mangaName : ('Long manga title '.repeat(10) + (i + 1)),
     collectTime: '2025-03-01',
@@ -125,27 +125,22 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
         list = params.order.endsWith('Desc') ? directoryChapters.toReversed() : directoryChapters
         list = list.map(chapter => ({ ...chapter, latest: directoryLatests.get(chapter.chapterId) ?? null }))
         count = list.length
-      } else if (endpoint.startsWith('chapter-is-read/')) {
-        return json(directoryHistory.has(Number(endpoint.split('/').at(-1))))
-      } else if (endpoint === 'history' && request.method === 'POST') {
+      } else if (endpoint === 'history/batch-read' && request.method === 'POST') {
         let body = ''
         for await (const chunk of request) body += chunk
-        const { chapterId } = JSON.parse(body)
-        recorded.chapterId = chapterId
-        directoryHistory.add(chapterId)
-        return json({ chapterId })
-      } else if (endpoint === 'latest' && request.method === 'POST') {
-        let body = ''
-        for await (const chunk of request) body += chunk
-        const { chapterId, mangaId, finish, page, count } = JSON.parse(body)
-        Object.assign(recorded, { chapterId, mangaId, finish, page, count })
-        if (chapterId === 27802 && failDirectoryRead) {
-          failDirectoryRead = false
-          return json(null, 503)
+        const { target, ids } = JSON.parse(body)
+        Object.assign(recorded, { target, ids })
+        let matchedIds = ids
+        if (target === 'chapter') {
+          if (failDirectoryRead && ids.includes(27802)) {
+            failDirectoryRead = false
+            matchedIds = ids.filter(id => id !== 27802)
+          }
+          for (const id of matchedIds) directoryLatests.set(id, { ...directoryLatests.get(id), finish: 1 })
+        } else {
+          for (const id of ids) readManga.add(id)
         }
-        const latest = { chapterId, mangaId, finish, page, count }
-        directoryLatests.set(chapterId, latest)
-        return json(latest)
+        return json({ matchedIds, chapterCount: matchedIds.length })
       } else if (endpoint === 'tag') {
         if (tagFixture.delay) await delay(tagFixture.delay)
         if (tagFixture.failed) return json(null, 503)
@@ -202,6 +197,7 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
         list = slice(count, id => ({
           ...fixtureManga, mangaId: isFeedLibrary ? 300 + id : id,
           mangaName: `Volume ${id}`, chapterCount: 10,
+          ...(params.mediaId === '77' && { unWatched: readManga.has(id) ? 0 : 10 }),
         }))
         response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
           code: 200, list, count, mediaName: 'A library with a long name',
@@ -213,7 +209,7 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture, detailFixture)
       } else if (endpoint === 'collect-chapter') {
         const ordered = params.order === 'numberDesc' ? chapterCollections.toReversed() : chapterCollections
         count = ordered.length
-        list = ordered.slice(offset, offset + size)
+        list = ordered.slice(offset, offset + size).map(chapter => ({ ...chapter, latest: directoryLatests.get(chapter.chapterId) ?? null }))
       } else if (endpoint === 'collect/batch-delete') {
         let body = ''
         for await (const chunk of request) body += chunk
@@ -324,7 +320,6 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
     const calls = endpoint => requests.filter(request => request.endpoint === endpoint)
     const tagCalls = () => calls('tags-manga')
     const modernManga = '.tm-tag-list-grid .t-manga-card__name'
-    const legacyManga = '.manga-list-box .manga-name'
     const nextTagPage = '.media-pager__button[aria-label="下一页"], .media-pager .btn-next'
     const currentTagPage = () => evaluate('(document.querySelector(".media-pager__status")?.textContent.trim().split("/")[0].trim() || document.querySelector(".el-pager .is-active")?.textContent.trim())')
     const showTags = (theme, mobile = true) => evaluate(`window.showTagRoute('${theme}', ${mobile})`)
@@ -472,8 +467,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await click(chapter(27801))
       await click(chapter(27802))
 
-      const latestWrites = calls('latest').length
-      const historyWrites = calls('history').length
+      const before = calls('history/batch-read').length
       await click(mark)
       await evaluateUntil(`Boolean(document.querySelector('${chapter(27801)} .chapter-read-status')) && !document.querySelector('${mark}').disabled`, 'The successful chapter was not marked after a partial failure')
       assert.equal(await evaluate(`Boolean(document.querySelector('${chapter(27802)} .chapter-read-status'))`), false)
@@ -482,8 +476,9 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await evaluateUntil(`Boolean(document.querySelector('${chapter(27802)} .chapter-read-status'))`, 'Retry did not mark the failed chapter')
       assert.equal(await evaluate(`document.querySelector('${mark}').disabled`), true)
       assert.equal(await evaluate(`Boolean(document.querySelector('${chapter(27803)} .chapter-read-status'))`), false)
-      assert.deepEqual(calls('latest').slice(latestWrites).map(({ chapterId, finish }) => [chapterId, finish]), [[27801, 1], [27802, 1], [27802, 1]])
-      assert.deepEqual(calls('history').slice(historyWrites).map(({ chapterId }) => chapterId), [27801])
+      assert.deepEqual(calls('history/batch-read').slice(before).map(({ target, ids }) => [target, ids]), [
+        ['chapter', [27801, 27802]], ['chapter', [27802]],
+      ])
 
       await click('.chapter-toolbar .view-switch button:last-child')
       await evaluateUntil(`Boolean(document.querySelector('${chapter(27802)} .icon-is-read.is-show'))`, 'Graphic chapters did not show the updated read state')
@@ -664,26 +659,6 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       }
     })
 
-    await t.test('legacy collections recover their own page and reload on chapter sort', async () => {
-      await evaluate('window.configureLegacy()')
-      let start = calls('collect-manga').length
-      await show('legacy')
-      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager"))', 'Legacy manga collection did not render')
-      assert.deepEqual(calls('collect-manga').slice(start).map(call => call.page), ['1'])
-      await show('library')
-      await evaluate('window.setLegacyRestore(99)')
-      start = calls('collect-manga').length
-      await show('legacy')
-      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager"))', 'Legacy restored page did not render')
-      assert.deepEqual(calls('collect-manga').slice(start).map(call => call.page), ['99', '3'])
-      await click('.tabs-item:nth-child(2)')
-      await evaluateUntil('Boolean(document.querySelector(".chapter-list .media-pager"))', 'Legacy chapter collection did not render')
-      const chapterStart = calls('collect-chapter').length
-      await evaluate('window.reverseChapterOrder()')
-      await eventually(() => calls('collect-chapter').length > chapterStart, 'Legacy chapter sort did not reload')
-      assert.equal(calls('collect-chapter').at(-1).order, 'nameDesc')
-    })
-
     await t.test('collection tabs stay available while sorting and selecting in A, B, and D', async () => {
       for (const [theme, width] of [['A', 320], ['B', 390], ['D', 390], ['A', 1200], ['B', 1200], ['D', 1200]]) {
         const mobile = width < 768
@@ -787,49 +762,6 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       }
     })
 
-    await t.test('legacy tags restore selected tags and page, clamp a shortened list, and reset on change', async () => {
-      await viewport(390, 680)
-      await showTags('Legacy')
-      await evaluateUntil('document.querySelectorAll(".el-check-tag").length === 205', 'Legacy tags did not render')
-      await click('.el-check-tag')
-      await evaluateUntil('Boolean(document.querySelector(".media-pager__button"))', 'Legacy tag pager did not render')
-      await click('.el-check-tag:nth-child(2)')
-      await firstTagManga(legacyManga, 'Result 1')
-      const pageSize = await nextTagPageSize()
-      const secondPageFirst = 1 + pageSize
-      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
-      await openTagResult(legacyManga, secondPageFirst)
-      let start = tagCalls().length
-      await backToTags()
-      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
-      assert.deepEqual(tagCalls().slice(start).map(call => [call.tagIds, call.page, call.pageSize]), [['1,2', '2', String(pageSize)]])
-      assert.equal(await evaluate('document.querySelectorAll(".el-check-tag:nth-child(-n+2).is-checked").length'), 2)
-      assert.equal(await currentTagPage(), '2')
-
-      await click('.el-check-tag:nth-child(2)')
-      await firstTagManga(legacyManga, 'Result 1')
-      assert.deepEqual([tagCalls().at(-1).tagIds, tagCalls().at(-1).page], ['1', '1'])
-      await click('.el-check-tag:nth-child(2)')
-      await firstTagManga(legacyManga, 'Result 1')
-      await click(nextTagPage)
-      await firstTagManga(legacyManga, 'Result ' + secondPageFirst)
-      await openTagResult(legacyManga, secondPageFirst)
-      tagFixture.deleted.add(2)
-      tagFixture.limit = 1
-      try {
-        start = tagCalls().length
-        await backToTags()
-        await firstTagManga(legacyManga, 'Result 1')
-        assert.deepEqual(tagCalls().slice(start).map(call => [call.tagIds, call.page, call.pageSize]), [
-          ['1', '2', String(pageSize)], ['1', '1', String(pageSize)],
-        ])
-        assert.equal(await evaluate('document.querySelectorAll(".el-check-tag.is-checked").length'), 1)
-        assert.equal(await currentTagPage(), '1')
-      } finally {
-        tagFixture.deleted.clear()
-        tagFixture.limit = tagManga.length
-      }
-    })
     await t.test('history shares filtering and batch selection in A, B, and D', async () => {
       for (const [theme, mobile] of [['A', true], ['B', false], ['D', true]]) {
         await viewport(mobile ? 390 : 1200, 740)
@@ -1035,13 +967,16 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
         })()`, 'The menu and filter buttons did not slide out of the header')
         assert.ok(await evaluate(`document.querySelector('${filter}').disabled && document.querySelector('${menu}').disabled`))
         assert.equal(await evaluate('document.querySelector(".list-page-panel .batch-toolbar-selection")'), null)
-        assert.equal(await evaluate('document.querySelectorAll(".batch-toolbar-panel button").length'), 4)
+        assert.equal(await evaluate('document.querySelectorAll(".batch-toolbar-panel button").length'), 5)
+        const markRead = '.batch-toolbar-panel button[aria-label="标记为已阅读"]'
+        assert.equal(await evaluate(`document.querySelector('${markRead}').disabled`), true)
         const batchPanel = await panelLayout('.batch-toolbar-panel')
         assert.equal(batchPanel.bottom, 680)
         assert.ok(batchPanel.spacing <= 10, `Batch panel has too much vertical spacing: ${batchPanel.spacing}px`)
         assert.equal(batchPanel.navOpacity, '0')
         await click(`${selection} .batch-toolbar-selection button`)
         assert.equal(await evaluate('document.querySelectorAll("[data-batch-selected=true]").length'), 6)
+        assert.equal(await evaluate(`document.querySelector('${markRead}').disabled`), false)
         await click(filter)
         await click(menu)
         assert.equal(await evaluate('document.querySelector(".list-page-filter").offsetHeight'), 0)
@@ -1307,19 +1242,42 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
       await click(mobileToggle)
       await evaluateUntil(`Boolean(document.querySelector('${cards}'))`, 'Mobile header button did not switch back to the feed')
 
-      await showManga('Legacy', true)
-      const legacyToggle = '.top-nav .manga-list-layout-toggle'
-      await evaluateUntil(`document.querySelector('${legacyToggle}')?.getAttribute('aria-label') === '切换到分页'`, 'Legacy header did not restore the feed')
-      assert.equal(await evaluate(`document.querySelector('${legacyToggle}').innerText.trim()`), '')
-      await evaluateUntil('document.querySelectorAll(".manga-infinite-list .manga").length > 1', 'Legacy feed cards did not render')
-      const legacyCount = await evaluate('document.querySelectorAll(".manga-infinite-list .manga").length')
-      assert.equal(await evaluate('document.querySelector(".manga-list .media-pager")'), null)
-      await scrollToBottom()
-      await evaluateUntil(`document.querySelectorAll('.manga-infinite-list .manga').length > ${legacyCount}`, 'The legacy feed did not append a batch')
-      await click(legacyToggle)
-      await evaluateUntil('Boolean(document.querySelector(".manga-list .media-pager")) && !document.querySelector(".manga-infinite-list")', 'Legacy header button did not restore the pager')
-      await click('.legacy-manga-view-list')
-      await evaluateUntil('Boolean(document.querySelector(".manga-list-box .manga-view-list"))', 'Legacy list view could not be selected')
+    })
+
+    await t.test('manga and collection batch controls send selected resource IDs and refresh the list', async () => {
+      const requestsBefore = calls('history/batch-read').length
+      const mark = page => `${page} .batch-toolbar-panel button[aria-label="标记为已阅读"]`
+      await viewport(1280, 780)
+      await evaluate("window.showMangaRoute('A', false, true, 77)")
+      const manga = id => `.ta-grid .t-manga-card[data-batch-id="${id}"]`
+      await evaluateUntil('Boolean(document.querySelector(".ta-grid .t-manga-card__unread"))', 'Unread manga did not load')
+      await click('.manga-list-controls .batch-toolbar-trigger button')
+      await click(manga(1))
+      await click(manga(2))
+      await click(mark('.manga-list-controls'))
+      await evaluateUntil(`Boolean(document.querySelector('${manga(1)}')) && !document.querySelector('${manga(1)} .t-manga-card__unread')`, 'Manga read counts did not refresh')
+      assert.ok(await evaluate(`Boolean(document.querySelector('${manga(3)} .t-manga-card__unread'))`))
+
+      await viewport(390, 780)
+      await evaluate("window.showCollectRoute('B', true)")
+      const header = '.sb-mobile-header .list-page-header'
+      const toggle = `${header} .batch-toolbar-trigger button`
+      await evaluateUntil('Boolean(document.querySelector(".collect-grid .collect-card"))', 'Saved manga did not load')
+      await click(toggle)
+      await click('.collect-card[data-batch-id="101"]')
+      await click('.collect-card[data-batch-id="102"]')
+      await click(mark('.collect-page'))
+      await evaluateUntil(`document.querySelector('${mark('.collect-page')}')?.disabled && !document.querySelector('.collect-card[data-batch-selected="true"]')`, 'Saved manga selection did not update')
+      await click(`${header} .collect-tabs button:last-child`)
+      await evaluateUntil('Boolean(document.querySelector(".collect-chapters .t-chapter-item"))', 'Saved chapters did not load')
+      await click(toggle)
+      await click('.collect-chapters [data-batch-id="201"]')
+      await click('.collect-chapters [data-batch-id="202"]')
+      await click(mark('.collect-page'))
+      await evaluateUntil('document.querySelectorAll(".collect-chapters .t-chapter-item__read").length === 2', 'Saved chapters did not show the read state')
+      assert.deepEqual(calls('history/batch-read').slice(requestsBefore).map(({ target, ids }) => [target, ids]), [
+        ['manga', [1, 2]], ['manga', [1, 2]], ['chapter', [1, 2]],
+      ])
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

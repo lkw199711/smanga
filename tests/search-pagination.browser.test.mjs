@@ -43,10 +43,21 @@ function fixtureServer(outDir, requests, searchFixture) {
     const endpoint = url.pathname.replace(/^\/api\//, '')
     if (url.pathname.startsWith('/api/')) {
       const params = Object.fromEntries(url.searchParams)
-      requests.push({ endpoint, ...params })
+      const recorded = { endpoint, ...params }
+      requests.push(recorded)
       if (endpoint.startsWith('image/cover/')) {
         response.writeHead(200, { 'content-type': 'image/png' }).end(pixel)
         return
+      }
+      if (endpoint === 'history/batch-read' && request.method === 'POST') {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const { target, ids } = JSON.parse(body)
+        Object.assign(recorded, { target, ids })
+        if (target === 'chapter') for (const id of ids) searchFixture.readChapters.add(id)
+        return response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({
+          code: 200, data: { matchedIds: ids, chapterCount: ids.length },
+        }))
       }
       const page = Number(params.page || 1)
       const size = Number(params.pageSize || 10)
@@ -65,7 +76,10 @@ function fixtureServer(outDir, requests, searchFixture) {
           const id = order === 'idDesc' ? count + 1 - number : number
           return {
             mangaId: 3000 + id, mangaName: `${searchText} manga ${id}`, mediaId: 1,
-            ...(chapter ? { chapterId: 4000 + id, chapterName: `${searchText} chapter ${id}`, browseType: 'flow' } : {}),
+            ...(chapter ? {
+              chapterId: 4000 + id, chapterName: `${searchText} chapter ${id}`, browseType: 'flow',
+              latest: searchFixture.readChapters.has(4000 + id) ? { finish: 1 } : null,
+            } : {}),
           }
         })
       }
@@ -128,7 +142,7 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
   const outDir = join(temp, 'site')
   const profile = join(temp, 'browser')
   const requests = []
-  const searchFixture = { limits: new Map(), delays: new Map() }
+  const searchFixture = { limits: new Map(), delays: new Map(), readChapters: new Set() }
   const server = fixtureServer(outDir, requests, searchFixture)
   let browser
   let debuggerSession
@@ -166,7 +180,6 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
       node.value = ${JSON.stringify(value)}
       node.dispatchEvent(new Event(${JSON.stringify(event)}, { bubbles: true }))
     })()`)
-    const legacyManga = '.manga-list-box .manga-name'
     const nextPage = '.media-pager__compact button:last-child, .media-pager .btn-next'
     const firstResult = (selector, title) => evaluateUntil(
       'document.querySelector(' + JSON.stringify(selector) + ')?.textContent.trim() === ' + JSON.stringify(title),
@@ -391,6 +404,18 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
         assert.equal(await evaluate(`document.querySelector('${batch}').getAttribute('aria-pressed')`), 'false')
         assert.equal(await evaluate('document.querySelectorAll(".search-page [data-batch-selected=true]").length'), 0)
 
+        if (theme === 'D' && !mobile) {
+          await click(batch)
+          await click('.search-chapters [data-batch-id="4001"]')
+          await click('.search-chapters [data-batch-id="4002"]')
+          await click('.search-page .batch-toolbar-panel button[aria-label="标记为已阅读"]')
+          await evaluateUntil('document.querySelectorAll(".search-chapters .t-chapter-item__read").length === 2', 'Search chapters did not show the read state')
+          assert.deepEqual(requests.filter(call => call.endpoint === 'history/batch-read').map(({ target, ids }) => [target, ids]), [
+            ['chapter', [4001, 4002]],
+          ])
+          await click(batch)
+        }
+
         assert.equal(await evaluate(`document.querySelector('${search} input').disabled`), false)
         assert.equal(await evaluate(`document.querySelector('${search} input').getAttribute('aria-label')`), '搜索章节')
         assert.equal(await evaluate(`document.querySelector('${chapterTab}').closest('[inert]') === null`), true)
@@ -399,65 +424,6 @@ test('search pagination and state restoration', { timeout: 120_000 }, async t =>
         await evaluateUntil(`document.querySelector('${header} h1').textContent === '搜索' && !document.querySelector('${searchChapter}')`, 'Clearing the filter did not reset the results')
         assert.equal(searchCalls().length, beforeClear)
       }
-    })
-
-    await t.test('legacy search restores a manual size, clamps old pages, and resets on submit, type change or clear', async () => {
-      await viewport(1280, 860)
-      const text = 'legacy-search'
-      await showSearch('Legacy', text)
-      await firstResult(legacyManga, text + ' manga 1')
-      const start = searchCalls().length
-      await chooseSearchPageSize()
-      await eventually(() => searchCalls().length > start, 'Legacy manual page size was not sent')
-      const size = Number(searchCalls().at(-1).pageSize)
-      assert.notEqual(size, Number(searchCalls()[start - 1].pageSize))
-      await waitForSearch(legacyManga, text, 'manga', 1, size)
-      await nextSearchPage(legacyManga, text, 'manga', size)
-      await openSearchResult(legacyManga, 2, size)
-      const restored = searchCalls().length
-      await backToSearch()
-      await waitForSearch(legacyManga, text, 'manga', 2, size)
-      assert.deepEqual(searchRequestsSince(restored), [[text, 'manga', 2, size]])
-
-      await nextSearchPage(legacyManga, text, 'manga', size, 3)
-      await openSearchResult(legacyManga, 3, size)
-      searchFixture.limits.set(text, size + 1)
-      const clamping = searchCalls().length
-      await backToSearch()
-      await waitForSearch(legacyManga, text, 'manga', 2, size)
-      assert.deepEqual(searchRequestsSince(clamping), [[text, 'manga', 3, size], [text, 'manga', 2, size]])
-      await openSearchResult(legacyManga, 2, size)
-      await change('.test-manga-detail .search-input .el-input__inner', text)
-      await click('.test-manga-detail .search-input .el-input-group__append button')
-      await firstResult(legacyManga, text + ' manga 1')
-      assert.equal(searchCalls().at(-1).page, '1')
-      const currentSize = Number(searchCalls().at(-1).pageSize)
-      await nextSearchPage(legacyManga, text, 'manga', currentSize)
-      await click('.search-btn')
-      await waitForSearch(legacyManga, text, 'manga', 1, currentSize)
-      await nextSearchPage(legacyManga, text, 'manga', currentSize)
-      await click('.search-select .el-select__wrapper')
-      await evaluateUntil('[...document.querySelectorAll(".el-select-dropdown__item")].some(el => el.textContent.includes("章节") && el.getClientRects().length)', 'Search type menu did not open')
-      await evaluate('[...document.querySelectorAll(".el-select-dropdown__item")].find(el => el.textContent.includes("章节") && el.getClientRects().length).click()')
-      await evaluateUntil('Boolean(document.querySelector(".search .chapter-list-box > *"))', 'Chapter search did not render')
-      assert.deepEqual([searchCalls().at(-1).searchType, searchCalls().at(-1).page], ['chapter', '1'])
-      assert.notEqual(Number(searchCalls().at(-1).pageSize), size)
-
-      await change('.search-input input', '   ')
-      const beforeEmpty = searchCalls().length
-      await pressEnter('.search-input input', 'keyup')
-      await evaluateUntil('Boolean(document.querySelector(".search .chapter-list-box")) && !document.querySelector(".search .chapter-list-box > *")', 'Empty search left the page loading')
-      assert.equal(searchCalls().length, beforeEmpty)
-
-      searchFixture.delays.set('slow-search', 500)
-      await change('.search-input input', 'slow-search')
-      await click('.search-btn')
-      await eventually(() => searchCalls().at(-1).searchText === 'slow-search', 'Slow search did not start')
-      await change('.search-input input', 'fast-search')
-      await click('.search-btn')
-      await evaluateUntil('document.querySelector(".search .chapter-list-box")?.textContent.includes("fast-search")', 'Latest chapter search did not render')
-      await delay(550)
-      assert.match(await evaluate('document.querySelector(".search .chapter-list-box").textContent'), /fast-search/)
     })
   } catch (error) {
     t.diagnostic(String(error.stack || error))

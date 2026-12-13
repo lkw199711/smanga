@@ -29,7 +29,6 @@ export const STORAGE_KEYS = {
 	mangaPageSize: 'mangaPageSize',
 	chapterPageSize: 'chapterPageSize',
 	language: 'language',
-	versionNotice: 'alertsVersionMsg',
 	pendingReaderPage: 'smanga.reader.pending-page',
 } as const
 

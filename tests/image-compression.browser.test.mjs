@@ -321,12 +321,6 @@ test('image compression and management dark mode', { timeout: 180_000 }, async t
       assert.match(await readHint(), /1600 px.*WebP 85.*1200 px.*WebP 75.*800 px.*WebP 65/s)
     })
 
-    await t.test('legacy server settings show the new cover form without the old poster threshold', async () => {
-      await show('legacyServer')
-      await evaluateUntil('Boolean(document.querySelector(".setting-card .cover-compression-settings"))', 'Legacy cover settings did not render')
-      assert.doesNotMatch(await evaluate('document.querySelector("#app").textContent'), /封面压缩大小|扫描阈值以 KB/)
-    })
-
     await t.test('all management routes have dark, readable surfaces in each desktop and mobile theme', async () => {
       const destinations = {
         users: '.rt-table-wrap, .rt-pager button, .ta-btn-ghost, .ta-badge-admin',

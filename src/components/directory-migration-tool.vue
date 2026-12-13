@@ -132,7 +132,6 @@ import { useRouter } from 'vue-router'
 import systemToolsApi, { type DirectoryMigrationCheck, type RecentDirectoryMigration } from '@/api/system-tools'
 import storageRootApi from '@/api/storage-root'
 import type { StorageRoot } from '@/type/storage-root'
-import { themeState } from '@/themes/store'
 
 const router = useRouter()
 const storageRoots = ref<StorageRoot[]>([])
@@ -148,7 +147,7 @@ const formError = ref('')
 const checkResult = ref<DirectoryMigrationCheck | null>(null)
 const targetResult = ref<{ ok: boolean; message: string } | null>(null)
 const form = reactive({ sourcePath: '', targetPath: '', mirrorDelete: false, deleteSource: false })
-const taskRoute = computed(() => themeState.current === 'Legacy' ? '/jobs-setting' : '/t/manage/jobs')
+const taskRoute = { name: 't-manage-jobs' }
 
 watch(() => form.targetPath, () => { targetResult.value = null })
 

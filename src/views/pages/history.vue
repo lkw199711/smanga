@@ -1,0 +1,144 @@
+<template>
+  <ListPageControls
+    class="history-page"
+    :class="`history-page--${variant.toLowerCase()}`"
+    :variant="toolbarVariant"
+    kind="history"
+    title="历史记录"
+    :total="count"
+    :count-label="`共 ${count} 条历史记录`"
+    filter-label="筛选历史记录"
+    filter-panel-label="阅读时间"
+    :has-filter="Boolean(filters.keyword || filters.days)"
+    :batch="batch"
+    :rows="list"
+    :scope="filterScope"
+    :loading="loading"
+    :refresh="refreshBatch"
+    @search="applyFilters(keyword, filters.days)"
+  >
+    <template #search="{ submitSearch }">
+      <ListPageSearch
+        v-model="keyword"
+        label="按漫画名称搜索历史记录"
+        placeholder="搜索漫画名称"
+        @search="submitSearch"
+        @clear="applyFilters('', filters.days)"
+      />
+    </template>
+
+    <template #filter>
+      <div class="history-periods" role="group" aria-label="阅读时间">
+        <button
+          v-for="period in periods"
+          :key="period.days"
+          type="button"
+          class="list-page-action"
+          :aria-pressed="filters.days === period.days"
+          @click="applyFilters(filters.keyword, period.days)"
+        >{{ period.label }}</button>
+      </div>
+    </template>
+
+    <div ref="listStart" aria-hidden="true" />
+    <div class="touch-dom">
+      <div ref="listRef" class="history-page-list">
+        <HistoryItem
+          v-for="item in list" v-batch-item="batch.item('history', item)"
+          :key="item.chapterId"
+          :item="item"
+          :variant="variant"
+          @click="goRead(item)"
+          @contextmenu="openThemeContextMenu($event, 'chapter', item)"
+        />
+      </div>
+      <ListSkeleton v-if="loading" />
+    </div>
+
+    <MediaPager
+      v-if="!loading && count > 0"
+      :page="page"
+      :page-size="pageSize"
+      :count="count"
+      :page-size-config="pageSizes"
+      @page-change="pageChange"
+    />
+    <p v-if="!loading && !list.length" class="history-page-empty">
+      {{ filters.keyword || filters.days ? '暂无符合筛选条件的记录' : '暂无阅读记录' }}
+    </p>
+  </ListPageControls>
+</template>
+
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import historyApi from '@/api/history'
+import ListSkeleton from '@/components/list-skeleton.vue'
+import MediaPager from '@/components/media-pager.vue'
+import HistoryItem from '@/views/components/history-item.vue'
+import ListPageControls from '@/views/components/list-page-controls.vue'
+import ListPageSearch from '@/views/components/list-page-search.vue'
+import { useGoRead, useListPage } from '@/views/composables'
+import { refreshBatchPage, useBatchSelection } from '@/views/composables/use-batch-selection'
+import { openThemeContextMenu } from '@/views/context-menu'
+import { themeState } from '@/views/store'
+import { themeListKeys } from '@/views/stores/list-state'
+
+const periods = [
+  { days: 0, label: '全部时间' },
+  { days: 1, label: '今天' },
+  { days: 7, label: '最近 7 天' },
+  { days: 30, label: '最近 30 天' },
+] as const
+type PeriodDays = typeof periods[number]['days']
+
+const variant = computed(() => themeState.current)
+const toolbarVariant = computed(() => variant.value.toLowerCase() as Lowercase<typeof variant.value>)
+const keyword = ref('')
+const filters = ref<{ keyword: string; days: PeriodDays; readSince?: number }>({ keyword: '', days: 0 })
+const filterScope = computed(() => JSON.stringify([filters.value.keyword, filters.value.readSince]))
+const cacheKey = computed(() => themeListKeys.route('t-history', filters.value.keyword || filters.value.days ? filterScope.value : undefined))
+const listStart = ref<HTMLElement | null>(null)
+const listRef = ref<HTMLElement | null>(null)
+const batch = useBatchSelection()
+const { goRead } = useGoRead({ withPageJump: true, syncGlobalNames: true })
+
+const { page, pageSize, list, count, loading, pageSizes, pageChange } = useListPage({
+  kind: 'chapter',
+  cacheKey,
+  container: listRef,
+  layoutHeader: listStart,
+  estimatedItemHeight: 120,
+  resetDeps: [filters],
+  loader: async ({ page, pageSize }) => {
+    const { keyword, readSince } = filters.value
+    const result = await historyApi.get_history(page, pageSize, { keyword: keyword || undefined, readSince })
+    return { list: result?.list || [], count: Number(result?.count || 0) }
+  },
+})
+
+function applyFilters(nextKeyword: string, days: PeriodDays) {
+  const name = nextKeyword.trim()
+  let readSince: number | undefined
+  if (days) {
+    const firstDay = new Date()
+    firstDay.setHours(0, 0, 0, 0)
+    firstDay.setDate(firstDay.getDate() - days + 1)
+    readSince = firstDay.getTime()
+  }
+  if (name === filters.value.keyword && readSince === filters.value.readSince) return
+  filters.value = { keyword: name, days, readSince }
+}
+
+function refreshBatch() {
+  return refreshBatchPage(pageChange, page.value, () => Math.ceil(count.value / pageSize.value))
+}
+</script>
+
+<style scoped>
+.history-page { max-width: 98rem; margin: 0 auto; }
+.history-page--d { max-width: 80rem; }
+.history-page-list { display: flex; flex-direction: column; gap: 1rem; }
+.history-page-empty { padding: 6rem 0; text-align: center; color: var(--fg2, #6b7280); }
+
+.history-periods { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+</style>

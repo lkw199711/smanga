@@ -1,5 +1,9 @@
 {
-  "404": "The file you requested does not exist",
+  "notFound": {
+    "title": "Page not found",
+    "description": "The page may have moved, or the link may have expired.",
+    "home": "Back to home"
+  },
   "mangaListLayout": {
     "switchTo": "Switch to {layout}",
     "grid": "Grid",

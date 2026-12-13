@@ -1,5 +1,5 @@
 import type { Directive } from 'vue'
-import type { BatchItemBinding } from '@/themes/composables/use-batch-selection'
+import type { BatchItemBinding } from '@/views/composables/use-batch-selection'
 
 const states = new WeakMap<HTMLElement, {
   value: BatchItemBinding

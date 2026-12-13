@@ -8,15 +8,16 @@ import {
 	writeLocalPreference,
 } from '@/utils/persistence'
 
-export type ShellTheme = 'A' | 'B' | 'D' | 'Legacy'
+export type ShellTheme = 'A' | 'B' | 'D'
 export type ThemeDColor = 'blue' | 'pink' | 'green' | 'purple' | 'red' | 'cyan' | 'orange' | 'grey' | 'dark'
 export type MangaListLayout = 'paged' | 'infinite'
 
-const shellThemes = new Set<ShellTheme>(['A', 'B', 'D', 'Legacy'])
+const shellThemes = new Set<ShellTheme>(['A', 'B', 'D'])
 const themeDColors = new Set<ThemeDColor>(['blue', 'pink', 'green', 'purple', 'red', 'cyan', 'orange', 'grey', 'dark'])
 
 function readShellTheme(): ShellTheme {
 	const value = readLocalPreference(STORAGE_KEYS.shellTheme, 'A')
+	if (value === 'Legacy') writeLocalPreference(STORAGE_KEYS.shellTheme, 'A')
 	return shellThemes.has(value as ShellTheme) ? value as ShellTheme : 'A'
 }
 

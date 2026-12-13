@@ -5,10 +5,19 @@ import mediaApi from './media'
 import bookmarkApi from './bookmark'
 import collectApi from './collect'
 import useBrowseStore from '@/store/browse'
-import type { BatchKind, BatchRow } from '@/themes/composables/use-batch-selection'
+import type { BatchKind, BatchRow } from '@/views/composables/use-batch-selection'
 import { onMangaOperation } from '@/utils/cache'
 
 export type BatchTagOperation = 'add' | 'remove' | 'replace'
+export type BatchReadTarget = 'manga' | 'chapter'
+
+export async function markBatchRead(target: BatchReadTarget, ids: number[]) {
+  const { data } = await ajax.post<{
+    code: number;
+    data: { matchedIds: number[]; chapterCount: number };
+  }>('history/batch-read', { target, ids }, { timeout: 60_000 })
+  return data.data
+}
 
 export async function queueBatchMetadataRefresh(ids: number[]) {
   const { data } = await ajax.post<{

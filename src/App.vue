@@ -1,8 +1,6 @@
 <template>
 	<div class="main" id="app">
 		<div class="view">
-			<!-- 消息通知 -->
-			<!-- <notice /> -->
 			<el-config-provider :locale="elLocale">
 				<router-view />
 			</el-config-provider>
@@ -14,26 +12,23 @@
 <script lang="ts" setup>
 import { global_set_json, Cookies } from '@/utils';
 import { config, pageSizeConfig, userConfig } from '@/store';
-import { useRoute, useRouter } from 'vue-router';
+import { useRoute } from 'vue-router';
 import languages from '@/store/language';
-import { computed, onBeforeUnmount, onMounted, watch } from 'vue';
+import { computed, onBeforeUnmount, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { set_theme } from '@/style/theme';
 import userApi from './api/account';
-import notice from '@/components/notice.vue';
 import useBrowseStore from './store/browse';
 import { sessionStore } from '@/store/session';
 import { preferencesStore } from '@/store/preferences';
-import { STORAGE_KEYS, readLocalPreference, writeLocalPreference } from '@/utils/persistence';
 import { normalizeUserConfigPayload } from '@/utils/user-config';
-import ThemeAlertDialog from '@/themes/components/theme-alert-dialog.vue';
+import ThemeAlertDialog from '@/views/components/theme-alert-dialog.vue';
 import { readerCustomQuality, readerCustomWidth } from '@/utils/compression-estimate';
 import { readerImagePreference, refreshReaderCompressionAvailability } from '@/utils/reader-image-quality';
-import { useDarkUi } from '@/themes/composables/use-dark-ui';
+import { useDarkUi } from '@/views/composables/use-dark-ui';
 
 
 const route = useRoute();
-const router = useRouter();
 const browse = useBrowseStore();
 const { locale } = useI18n();
 useDarkUi();
@@ -56,39 +51,20 @@ init_platform();
 onBeforeUnmount(() => window.removeEventListener('smanga-platform-ready', init_platform));
 sessionStore.hydrate();
 
-// 生命周期
-onMounted(async () => {
-	await system_init();
-	const alreadyAlertsVersionMsg = readLocalPreference(STORAGE_KEYS.versionNotice);
-	if (!alreadyAlertsVersionMsg) {
-		const laertText = [
-			'新版皮肤现已作为默认界面使用.',
-			'如需回到旧版界面,可在设置页或顶栏皮肤切换中选择 Legacy 旧版皮肤.',
-			'新版本皮肤整体功能的完善还依赖于大家测试并提供依据.',
-			'感谢您的使用.',
-		].join('<br>');
-		ElMessageBox.alert(laertText, '新版本提示', { 
-			dangerouslyUseHTMLString: true,
-			confirmButtonText: '我已知晓'
-		 });
-		writeLocalPreference(STORAGE_KEYS.versionNotice, 'true');
-	}
-});
-
-// App 不会在登录页跳转后重新挂载；监听公共页 -> 功能页的切换以加载用户设置。
-watch(
-	() => route.path,
-	() => {
-		void system_init();
-	},
-);
+let initializedToken = '';
+// 首次直开首页时，路由 path 在导航完成前后都可能是 /。
+watch([() => route.name, () => route.path], system_init, { immediate: true });
 
 // 设置屏幕尺寸
 set_screen_type();
 window.addEventListener('resize', set_screen_type);
 
 async function system_init() {
-	if (['/', '/init', '/login', '/t/login', '/register'].includes(route.path)) return
+	if (!route.name || route.name === 'init' || route.name === '404') return;
+	if (route.name === 't-login') {
+		initializedToken = '';
+		return;
+	}
 
 	const token = Cookies.getToken();
 	if (token) void refreshReaderCompressionAvailability(token !== initializedToken);
@@ -102,8 +78,6 @@ async function system_init() {
 	// 获取书签列表
 	browse.load_bookmark_list();
 }
-
-let initializedToken = '';
 
 function refreshCompressionOnFocus() {
 	if (document.visibilityState === 'visible' && Cookies.getToken()) {

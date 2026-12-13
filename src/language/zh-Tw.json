@@ -1,5 +1,9 @@
 {
-  "404": "404，您請求的文件不存在!",
+  "notFound": {
+    "title": "找不到頁面",
+    "description": "頁面可能已移動，或連結已失效。",
+    "home": "返回首頁"
+  },
   "mangaListLayout": {
     "switchTo": "切換到{layout}",
     "grid": "網格",

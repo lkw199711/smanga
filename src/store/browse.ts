@@ -15,14 +15,11 @@ import { preferencesStore } from '@/store/preferences';
 import { localStorageCache } from '@/utils/persistence';
 
 /**
- * 旧主题与旧阅读器的兼容 Store。
+ * 共用阅读器的状态，以及阅读内容组件仍依赖的兼容字段。
  *
  * 维护边界：
- * - src/views/** 仍直接依赖这里的阅读器、列表分页和管理分页状态，暂不迁移。
- * - 新主题 src/themes/** 的列表分页统一使用
- *   src/themes/stores/list-state.ts，禁止再向本 Store 增加新主题列表状态。
- * - 新主题当前复用 src/views/browse-view/** 作为阅读内容，因此只有
- *   legacy-reader-bridge、legacy-reader 和 legacy-manga-info 可以访问这里的阅读器状态。
+ * - 阅读内容与阅读器控件共用这里的页码、图片列表和阅读事件。
+ * - 列表页的分页状态由 src/views/stores/list-state.ts 按业务上下文维护。
  *
  * 等旧阅读内容组件不再复用后，再将阅读器状态整体迁出；迁移前不要维护两套
  * page/imagePathList/readerActionTick，以免出现双向同步和页码覆盖问题。
@@ -30,8 +27,7 @@ import { localStorageCache } from '@/utils/persistence';
 const useBrowseStore = defineStore('browse', {
 	state: () => ({
 		pulling: false,
-		// 仅供旧主题 src/views/** 使用的列表位置缓存。
-		// 新主题按业务上下文使用 theme-list-state，避免多个列表共用同一页码。
+		// 旧版列表位置缓存。当前列表页使用 theme-list-state。
 		mangaListPage: 1,
 		mangaListPageSizeCache: 0,
 		chapterListPage: 1,
@@ -336,7 +332,7 @@ const useBrowseStore = defineStore('browse', {
 		 */
 		load_route_params(route: any) {
 			if (!route) return;
-			// 主题阅读器沿用旧阅读内容，但模式存放在 query 中，避免与 /t/reader 路由名耦合。
+			// 主题阅读器沿用旧阅读内容，但模式存放在 query 中，避免与 /reader 路由名耦合。
 			this.browseType = route.name === 't-reader' ? String(route.query.readerMode || 'flow') : route.name;
 			this.mediaId = Number(route.query.mediaId);
 			this.mangaId = Number(route.query.mangaId);

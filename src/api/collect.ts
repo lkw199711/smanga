@@ -1,5 +1,5 @@
 import {ajax} from './index';
-import type { BatchRow } from '@/themes/composables/use-batch-selection';
+import type { BatchRow } from '@/views/composables/use-batch-selection';
 
 type MangaCollectionListener = (mangaId: number, collected: boolean) => void;
 type ChapterCollectionListener = (chapterId: number, collected: boolean) => void;
