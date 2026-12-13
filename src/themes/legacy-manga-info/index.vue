@@ -233,7 +233,21 @@
                 :panel-target="chapterBatchActions"
                 trigger-class="list-page-action"
                 :refresh="async () => { await render_meta(); await render_chapter_list() }"
-              />
+              >
+                <template #actions>
+                  <button
+                    type="button"
+                    class="list-page-action"
+                    :aria-label="$t('option.markAsRead')"
+                    :title="$t('option.markAsRead')"
+                    :disabled="batch.locked.value || !chaptersToMark.length"
+                    @click="markSelectedChaptersAsRead"
+                  >
+                    <span class="chapter-mark-read-label">{{ $t('option.markAsRead') }}</span>
+                    <span class="chapter-mark-read-short">{{ $t('option.markAsReadShort') }}</span>
+                  </button>
+                </template>
+              </BatchToolbar>
             </div>
           </div>
           <div
@@ -263,6 +277,7 @@
             :key="i.chapterId"
             :chapterInfo="i"
             :sourceWebsite="sourceWebsite"
+            show-read-status
             @click="go_browse(i)"
             @contextmenu.prevent="context_menu($event, i)" />
         </div>
@@ -331,6 +346,7 @@ import {metaType} from '@/type/meta';
 import {mangaType, mangaInit} from '@/type/manga';
 import {chapterType} from '@/type/chapter';
 import chapterApi from '@/api/chapter';
+import historyApi from '@/api/history';
 import lastesApi from '@/api/latest';
 import collectApi from '@/api/collect';
 import TagEditorDialog from '@/themes/components/tag-editor-dialog.vue';
@@ -348,6 +364,7 @@ import ThemeContextMenu from '@/themes/components/theme-context-menu.vue';
 import { openThemeContextMenu } from '@/themes/context-menu';
 import { useThemeUiStore } from '@/store/theme-ui';
 import { themeListKeys, useThemeListStateStore } from '@/themes/stores/list-state';
+import { useThemeToast } from '@/themes/composables/use-theme-toast';
 import '@/themes/components/list-page-panel.css';
 const browse: any = useBrowseStore();
 const navigation = useNavigationStore();
@@ -714,6 +731,45 @@ function update_tags(tagsParams: tagItemType[]) {
 
 const batch = useBatchSelection()
 const chapterBatchActions = ref<HTMLElement | null>(null)
+const toast = useThemeToast()
+const chaptersToMark = computed(() => chapterList.value.filter(chapter =>
+  batch.selected.has(Number(chapter.chapterId)) && !chapter.latest?.finish,
+))
+
+async function markSelectedChaptersAsRead() {
+  const chapters = chaptersToMark.value
+  if (!chapters.length || batch.locked.value) return
+
+  const currentMangaId = mangaId.value
+  const marked = new Map<number, chapterType['latest']>()
+  let lastReadChapterId = 0
+  batch.locked.value = true
+  try {
+    for (const chapter of chapters) {
+      try {
+        const latest = await historyApi.mark_chapter_read(chapter)
+        lastReadChapterId = Number(chapter.chapterId)
+        marked.set(lastReadChapterId, latest)
+      } catch {
+        // Leave failed chapters selected so they can be retried.
+      }
+    }
+
+    if (marked.size && mangaId.value === currentMangaId) {
+      for (const chapter of chapterList.value) {
+        const latest = marked.get(Number(chapter.chapterId))
+        if (latest) chapter.latest = latest
+      }
+      themeUi.notifyChapterReadChanged(lastReadChapterId)
+    }
+
+    const failed = chapters.length - marked.size
+    if (failed) toast.error(`已标记 ${marked.size} 章，${failed} 章未成功，可重试`)
+    else toast.success(`已将 ${marked.size} 章标记为已阅读`)
+  } finally {
+    batch.locked.value = false
+  }
+}
 </script>
 
 <style lang="less" scoped>
@@ -1298,6 +1354,8 @@ const chapterBatchActions = ref<HTMLElement | null>(null)
   padding-block: 0.6rem max(0.6rem, env(safe-area-inset-bottom));
 }
 
+.chapter-mark-read-short { display: none; }
+
 .chapter-title-line {
   display: flex;
   align-items: baseline;
@@ -1735,5 +1793,9 @@ const chapterBatchActions = ref<HTMLElement | null>(null)
     min-width: 4rem;
     padding-inline: 0.6rem;
   }
+
+  .chapter-batch-actions.list-page-panel--mobile :deep(.list-page-action) { padding-inline: 0.4rem; }
+  .list-page-panel--mobile .chapter-mark-read-label { display: none; }
+  .list-page-panel--mobile .chapter-mark-read-short { display: inline; }
 }
 </style>

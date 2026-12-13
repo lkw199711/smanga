@@ -55,6 +55,9 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
     ...fixtureChapter, chapterId: 27800 + number, mangaId: 2780, mediaId: 1,
     chapterNumber: number, chapterName: `Directory chapter ${number}`,
   }))
+  const directoryHistory = new Set([27802])
+  const directoryLatests = new Map([[27802, { finish: 0, page: 3, count: 15 }]])
+  let failDirectoryRead = true
   let historyRows = Array.from({ length: 26 }, (_, index) => ({
     ...fixtureChapter,
     mangaId: 500 + index,
@@ -114,7 +117,29 @@ function fixtureServer(outDir, requests, tagFixture, feedFixture) {
         return json(directoryChapters[0])
       } else if (endpoint === 'chapter' && params.mangaId === '2780') {
         list = params.order.endsWith('Desc') ? directoryChapters.toReversed() : directoryChapters
+        list = list.map(chapter => ({ ...chapter, latest: directoryLatests.get(chapter.chapterId) ?? null }))
         count = list.length
+      } else if (endpoint.startsWith('chapter-is-read/')) {
+        return json(directoryHistory.has(Number(endpoint.split('/').at(-1))))
+      } else if (endpoint === 'history' && request.method === 'POST') {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const { chapterId } = JSON.parse(body)
+        recorded.chapterId = chapterId
+        directoryHistory.add(chapterId)
+        return json({ chapterId })
+      } else if (endpoint === 'latest' && request.method === 'POST') {
+        let body = ''
+        for await (const chunk of request) body += chunk
+        const { chapterId, mangaId, finish, page, count } = JSON.parse(body)
+        Object.assign(recorded, { chapterId, mangaId, finish, page, count })
+        if (chapterId === 27802 && failDirectoryRead) {
+          failDirectoryRead = false
+          return json(null, 503)
+        }
+        const latest = { chapterId, mangaId, finish, page, count }
+        directoryLatests.set(chapterId, latest)
+        return json(latest)
       } else if (endpoint === 'tag') {
         if (tagFixture.delay) await delay(tagFixture.delay)
         if (tagFixture.failed) return json(null, 503)
@@ -349,7 +374,7 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
             ? rowStyle.position === 'fixed' && left === 0 && right === innerWidth && bottom === innerHeight
               && getComputedStyle(nav).opacity === '0' && getComputedStyle(nav).pointerEvents === 'none'
             : top >= primary.bottom && bottom <= directory.bottom
-          const fits = buttons.length === (nav ? 5 : 4) && placement && rowStyle.transform === 'none'
+          const fits = buttons.length === (nav ? 6 : 5) && placement && rowStyle.transform === 'none'
             && buttons.every(button => button.top === buttons[0].top && button.right <= right)
             && !document.querySelector('.batch-toolbar-fixed')
           return { fits, position: rowStyle.position, top, bottom, width, buttons: buttons.map(({ top, width }) => ({ top, width })) }
@@ -388,6 +413,38 @@ test('manga, tag, and collection pages in Chrome', { timeout: 120_000 }, async t
 
       await evaluate("window.showMangaDetailRoute('D', true, false)")
       await evaluateUntil(`!document.querySelector('${trigger}')`, 'Chapter multi-select remained visible for a non-admin')
+      await show('library')
+      await viewport(390, 680)
+    })
+
+    await t.test('manga detail marks selected chapters as read and retries only failed chapters', async () => {
+      await viewport(320, 780)
+      await evaluate("window.showMangaDetailRoute('A', true, true)")
+      const trigger = '.chapter-toolbar .batch-toolbar-trigger button'
+      const mark = '.chapter-batch-actions button[aria-label="标记为已阅读"]'
+      const chapter = id => `.chapter-list .chapter[data-batch-id="${id}"]`
+      await evaluateUntil(`Boolean(document.querySelector('${trigger}'))`, 'Chapter multi-select did not load')
+      await click(trigger)
+      assert.equal(await evaluate(`document.querySelector('${mark}').disabled`), true)
+      await click(chapter(27801))
+      await click(chapter(27802))
+
+      const latestWrites = calls('latest').length
+      const historyWrites = calls('history').length
+      await click(mark)
+      await evaluateUntil(`Boolean(document.querySelector('${chapter(27801)} .chapter-read-status')) && !document.querySelector('${mark}').disabled`, 'The successful chapter was not marked after a partial failure')
+      assert.equal(await evaluate(`Boolean(document.querySelector('${chapter(27802)} .chapter-read-status'))`), false)
+
+      await click(mark)
+      await evaluateUntil(`Boolean(document.querySelector('${chapter(27802)} .chapter-read-status'))`, 'Retry did not mark the failed chapter')
+      assert.equal(await evaluate(`document.querySelector('${mark}').disabled`), true)
+      assert.equal(await evaluate(`Boolean(document.querySelector('${chapter(27803)} .chapter-read-status'))`), false)
+      assert.deepEqual(calls('latest').slice(latestWrites).map(({ chapterId, finish }) => [chapterId, finish]), [[27801, 1], [27802, 1], [27802, 1]])
+      assert.deepEqual(calls('history').slice(historyWrites).map(({ chapterId }) => chapterId), [27801])
+
+      await click('.chapter-toolbar .view-switch button:last-child')
+      await evaluateUntil(`Boolean(document.querySelector('${chapter(27802)} .icon-is-read.is-show'))`, 'Graphic chapters did not show the updated read state')
+      await click('.chapter-batch-actions > button')
       await show('library')
       await viewport(390, 680)
     })

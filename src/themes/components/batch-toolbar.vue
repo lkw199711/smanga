@@ -25,6 +25,7 @@
         <button v-if="isManga" type="button" :class="actionClass" :disabled="actionsDisabled" @click="openTags">{{ hasPanel ? '修改标签' : '批量修改标签' }}</button>
         <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="refreshMetadata">{{ refreshMetaLabel }}</button>
         <button v-if="isManga" type="button" :class="actionClass" :disabled="disabled || actionsDisabled" @click="queueMetadataRefresh">后台刷新元数据</button>
+        <slot name="actions" />
         <button type="button" :class="hasPanel ? [actionClass, 'list-page-action--danger'] : 'batch-toolbar-danger'" :disabled="actionsDisabled" @click="openDelete">{{ hasPanel && kind !== 'collect' ? deleteVerb : deleteLabel }}</button>
       </div>
     </Teleport>

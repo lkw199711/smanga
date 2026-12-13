@@ -136,6 +136,8 @@
     "editTags": "ediaTags",
     "copy": "copy",
     "markAsRead": "Mark as read",
+    "markAsReadShort": "Read",
+    "readStatus": "Read",
     "markAsUnRead": "Mark as unread",
     "scan": "Scan manga",
     "meta": "Reload manga meta",

@@ -6,6 +6,7 @@
  * @FilePath: \smanga\src\api\latest.ts
  */
 import { ajax } from './index';
+import type { latestType } from '@/type/latest';
 
 /**
  * @description: 上次阅读记录
@@ -34,11 +35,12 @@ const latestApi = {
 	 * @return {*}
 	 */
 	async add({ chapterId, mangaId, page, count, finish }: { chapterId: number; mangaId: number; page: number; count: number; finish: boolean }) {
-		await ajax({
+		const res = await ajax<{ data: latestType }>({
 			url: 'latest',
 			method: 'post',
 			data: { page, count, chapterId, mangaId, finish: Number(finish) },
 		});
+		return res.data.data;
 	},
 
 	async delete(chapterId: number) {

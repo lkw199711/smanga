@@ -133,6 +133,8 @@
     "editTags": "編輯標簽",
     "copy": "復製",
     "markAsRead": "標記為已閱讀",
+    "markAsReadShort": "標已讀",
+    "readStatus": "已讀",
     "markAsUnRead": "標記為未閱讀",
     "scan": "掃描漫畫",
     "meta": "刷新元數據",

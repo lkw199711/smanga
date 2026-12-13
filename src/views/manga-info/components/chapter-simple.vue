@@ -1,7 +1,8 @@
 <template>
-	<div :class="['chapter', sourceWebsite]">
+	<div :class="['chapter', sourceWebsite, { 'chapter--with-read-status': showReadStatus }]">
 		<!--章节名称-->
-		<p class="chapter-name single-line-text-overflow">{{ chapterName }}</p>
+		<p class="chapter-name single-line-text-overflow">{{ chapterInfo.chapterName }}</p>
+		<span v-if="showReadStatus && chapterInfo.latest?.finish" class="chapter-read-status">{{ $t('option.readStatus') }}</span>
 	</div>
 </template>
 
@@ -9,12 +10,9 @@
 export default { name: 'manga-chapter-item' }
 </script>
 <script lang="ts" setup>
-import { ref } from "vue";
+import type { chapterType } from '@/type/chapter';
 
-const props = defineProps(['chapterInfo', 'bookmark', 'sourceWebsite']);
-const chapterName = ref(props.chapterInfo.chapterName);
-
-
+defineProps<{ chapterInfo: chapterType; bookmark?: boolean; sourceWebsite?: string; showReadStatus?: boolean }>();
 </script>
 
 <style scoped lang="less">
@@ -46,6 +44,20 @@ const chapterName = ref(props.chapterInfo.chapterName);
 	.chapter-name {
 		margin: 0;
 	}
+}
+
+.chapter--with-read-status {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+
+	.chapter-name { flex: 1; min-width: 0; }
+}
+
+.chapter-read-status {
+	flex: none;
+	font-size: 1.2rem;
+	color: @s-primary;
 }
 
 .anim {

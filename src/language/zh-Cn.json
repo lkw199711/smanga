@@ -133,6 +133,8 @@
     "editTags": "编辑标签",
     "copy": "复制",
     "markAsRead": "标记为已阅读",
+    "markAsReadShort": "标已读",
+    "readStatus": "已读",
     "markAsUnRead": "标记为未阅读",
     "scan": "扫描漫画",
     "meta": "刷新元数据",

@@ -1,5 +1,7 @@
 import { historyCreateParamsType } from '@/type/history';
 import { ajax } from './index';
+import chapterApi from './chapter';
+import latestApi from './latest';
 
 export interface HistoryFilters {
 	keyword?: string;
@@ -87,7 +89,26 @@ const historyApi = {
 		const http = await ajax.get(`chapter-is-read/${chapterId}`);
 		const response = http.data;
 		return response.data
-	}
+	},
+
+	async mark_chapter_read(chapter: { chapterId: number; mediaId?: number; mangaId?: number; chapterName?: string }) {
+		const validId = (id: number) => Number.isSafeInteger(id) && id > 0;
+		const chapterId = Number(chapter.chapterId);
+		if (!validId(chapterId)) throw new Error('无效的章节 ID');
+
+		let mediaId = Number(chapter.mediaId);
+		let mangaId = Number(chapter.mangaId);
+		let chapterName = chapter.chapterName;
+		const hasHistory = await this.is_read(chapterId);
+		if (!validId(mangaId) || (!hasHistory && !validId(mediaId))) {
+			const detail = await chapterApi.get_by_id(chapterId);
+			mangaId = Number(detail?.mangaId);
+			mediaId = Number(detail?.mediaId);
+			chapterName ||= detail?.chapterName;
+		}
+		if (!hasHistory) await this.add({ mediaId, mangaId, chapterId, chapterName });
+		return latestApi.add({ chapterId, mangaId, finish: true, page: 0, count: 0 });
+	},
 };
 
 export default historyApi;
