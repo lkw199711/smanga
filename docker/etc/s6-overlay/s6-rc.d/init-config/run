@@ -229,8 +229,24 @@ chown "${PUID}:${PGID}" \
 cd /app/adonis || exit
 
 if ! HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma generate --schema="$SCHEMA_PATH"; then
-    echo "Failed to generate Prisma Client for $CLIENT" >&2
+    echo "[init-config] Failed to generate Prisma Client for $CLIENT" >&2
     exit 1
 fi
 
-HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma migrate deploy --schema="$SCHEMA_PATH"
+HOME=/app s6-setuidgid smanga node --input-type=module - "$CLIENT" <<'NODE' || exit 1
+try {
+    const { PrismaClient } = await import('@prisma/client')
+    const prisma = new PrismaClient()
+    if (!prisma.queue_job) {
+        throw new Error('The generated client is missing the queue_job model')
+    }
+} catch (error) {
+    console.error(`[init-config] Prisma Client check failed for ${process.argv[2]}: ${error.message}`)
+    process.exitCode = 1
+}
+NODE
+
+if ! HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma migrate deploy --schema="$SCHEMA_PATH"; then
+    echo "[init-config] Failed to apply database migrations for $CLIENT" >&2
+    exit 1
+fi
