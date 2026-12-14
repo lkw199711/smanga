@@ -1,5 +1,7 @@
 FROM node:22-alpine3.22 AS base
 
+RUN apk add --no-cache openssl
+
 FROM base AS prepare
 
 RUN apk add git python3
@@ -40,6 +42,7 @@ RUN apk add --no-cache \
 
 RUN cd /app/adonis && \
     npm ci --omit=dev && \
+    npm run prisma:generate && \
     mkdir cache
 
 RUN addgroup -S smanga -g 918 && \

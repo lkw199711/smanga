@@ -228,5 +228,9 @@ chown "${PUID}:${PGID}" \
 
 cd /app/adonis || exit
 
-HOME=/app s6-setuidgid smanga npx prisma generate --schema="$SCHEMA_PATH"
-HOME=/app s6-setuidgid smanga npx prisma migrate deploy --schema="$SCHEMA_PATH"
+if ! HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma generate --schema="$SCHEMA_PATH"; then
+    echo "Failed to generate Prisma Client for $CLIENT" >&2
+    exit 1
+fi
+
+HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma migrate deploy --schema="$SCHEMA_PATH"
