@@ -1,4 +1,9 @@
 {
+  "tagFilter": {
+    "defaultMode": "标签筛选默认模式",
+    "union": "并集（匹配任一标签）",
+    "intersection": "交集（匹配全部标签）"
+  },
   "notFound": {
     "title": "页面未找到",
     "description": "页面可能已移动，或链接已失效。",

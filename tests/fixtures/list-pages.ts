@@ -2,10 +2,12 @@ import { computed, createApp, h, ref, nextTick, type Component } from 'vue'
 import { createRouter, createMemoryHistory, RouterView, useRoute } from 'vue-router'
 import pinia from '@/store/pinia'
 import { config, userConfig } from '@/store'
+import userApi from '@/api/account'
 import { useSessionStore } from '@/store/session'
 import { preferencesStore, type ShellTheme } from '@/store/preferences'
 import i18n from '@/i18n'
 import { registerDirectives } from '@/utils/directives'
+import { normalizeTagMatchMode, normalizeUserConfigPayload } from '@/utils/user-config'
 import MangaCard from '@/views/components/manga-card.vue'
 import ChapterItem from '@/views/components/chapter-item.vue'
 import { resolveLayout } from '@/views/resolver'
@@ -65,6 +67,8 @@ app.use(pinia).use(i18n).use(router)
 registerDirectives(app)
 
 await router.isReady()
+const savedConfig = normalizeUserConfigPayload(await userApi.get_user_config())
+userConfig.tagFilterMatchMode = normalizeTagMatchMode(savedConfig?.userConfig.tagFilterMatchMode)
 app.mount('#app')
 Object.assign(window, {
   async showPage(name: string) {
@@ -91,6 +95,10 @@ Object.assign(window, {
   async showUserSettings() {
     await router.push({ name: 't-user-setting' })
     current.value = 'route'
+  },
+  async signOut() {
+    await router.push({ name: 'fixture' })
+    useSessionStore().logout()
   },
   async showHistoryRoute(theme: ShellTheme, mobile: boolean) {
     preferencesStore.setShellTheme(theme)

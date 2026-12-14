@@ -1,4 +1,9 @@
 {
+  "tagFilter": {
+    "defaultMode": "Default tag matching mode",
+    "union": "Union (match any tag)",
+    "intersection": "Intersection (match all tags)"
+  },
   "notFound": {
     "title": "Page not found",
     "description": "The page may have moved, or the link may have expired.",
