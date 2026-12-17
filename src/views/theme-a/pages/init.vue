@@ -8,7 +8,7 @@
       <h2>系统初始化</h2>
 
       <!-- 步骤指示器 -->
-      <div class="ta-steps">
+      <div v-if="!managedDatabase" class="ta-steps">
         <div :class="['ta-step', { active: step === 'db', done: step === 'account' }]">
           <span class="ta-step-dot">1</span>
           <span class="ta-step-label">配置数据库</span>
@@ -193,6 +193,7 @@ const showPwd = reactive({ db: false, admin: false, confirm: false })
 const submitting = ref(false)
 const success = ref(false)
 const loading = ref(true)
+const managedDatabase = ref(false)
 const error = ref('')
 const countdown = ref(5)
 let timer: ReturnType<typeof setInterval> | null = null
@@ -202,6 +203,11 @@ onMounted(async () => {
   try {
     const res = await ajax.get('/deploy/status')
     const sql = res.data?.data?.sql
+    if (sql?.managed === true) {
+      managedDatabase.value = true
+      step.value = 'account'
+      return
+    }
     if (sql) {
       // client 字段映射：所有 PostgreSQL 别名统一为 pgsql，未命中白名单则默认 sqlite
       const clientMap: Record<string, string> = { postgresql: 'pgsql', postgres: 'pgsql', postgressql: 'pgsql' }

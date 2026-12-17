@@ -13,6 +13,46 @@ WEB_PORT=${WEB_PORT:-9797}
 QUEUE_WORKER_MODE=${QUEUE_WORKER_MODE:-external}
 PUID=${PUID:-1000}
 PGID=${PGID:-1000}
+CONFIG_FILE="/data/config/smanga.json"
+MANAGED_DATABASE=false
+
+if [ "${SMANGA_FNOS_MANAGED_DB:-}" = "1" ]; then
+    DB_STATE=/data/.smanga-fnos-db
+    mkdir -p "$DB_STATE" || exit 1
+    chmod 700 "$DB_STATE" || exit 1
+    if [ ! -f "$DB_STATE/mode" ]; then
+        if [ -e "$CONFIG_FILE" ] || [ -e /data/db/smanga.db ]; then
+            db_mode=existing
+        else
+            db_mode=managed
+            if [ ! -s "$DB_STATE/password" ]; then
+                (umask 077; node -e 'process.stdout.write(require("node:crypto").randomBytes(32).toString("hex"))' > "$DB_STATE/password.tmp") || exit 1
+                mv -f "$DB_STATE/password.tmp" "$DB_STATE/password" || exit 1
+            fi
+        fi
+        (umask 077; printf '%s\n' "$db_mode" > "$DB_STATE/mode.tmp") || exit 1
+        mv -f "$DB_STATE/mode.tmp" "$DB_STATE/mode" || exit 1
+    fi
+    case "$(cat "$DB_STATE/mode")" in
+        managed)
+            DB_PASSWORD=$(cat "$DB_STATE/password") || exit 1
+            if ! [[ "$DB_PASSWORD" =~ ^[[:xdigit:]]{64}$ ]]; then
+                echo "[init-config] Invalid managed PostgreSQL password file" >&2
+                exit 1
+            fi
+            DB_TYPE=pgsql
+            MANAGED_DATABASE=true
+            QUEUE_WORKER_MODE=embedded
+            ;;
+        existing)
+            if [ ! -f "$CONFIG_FILE" ]; then DB_TYPE=sqlite; fi
+            ;;
+        *)
+            echo "[init-config] Invalid fnOS database mode" >&2
+            exit 1
+            ;;
+    esac
+fi
 
 # 根据数据库类型设置端口默认值（仅当用户未指定时）
 case "$DB_TYPE" in
@@ -51,8 +91,6 @@ if [ ! -d /data/config ]; then
     mkdir -p /data/config
 fi
 
-CONFIG_FILE="/data/config/smanga.json"
-
 # 检查smanga.json文件是否存在
 if [ ! -f "$CONFIG_FILE" ]; then
     echo "smanga.json not found, creating new configuration file..."
@@ -68,6 +106,7 @@ if [ ! -f "$CONFIG_FILE" ]; then
     "password": "$DB_PASSWORD",
     "database": "$DB_DATABASE",
     "file": "$DB_FILE",
+    "managed": $MANAGED_DATABASE,
     "deploy": false
   },
   "imagick": {
@@ -141,10 +180,6 @@ if [ ! -d /data/db ]; then
     mkdir -p /data/db
 fi
 
-if [ ! -f /data/db/smanga.db ]; then
-    cp /app/adonis/smanga.db /data/db/smanga.db
-fi
-
 cp -rf /app/adonis/file /data
 
 # 如果使用的是SQLite，确保数据目录存在
@@ -171,6 +206,9 @@ elif [ "$CLIENT" == "pgsql" ] || [ "$CLIENT" == "postgresql" ]; then
   VAR_NAME="DB_URL_POSTGRESQL"
   SCHEMA_PATH="./prisma/pgsql/schema.prisma"
 elif [ "$CLIENT" == "sqlite" ]; then
+  if [ ! -f /data/db/smanga.db ] && [ -f /app/adonis/smanga.db ]; then
+    cp /app/adonis/smanga.db /data/db/smanga.db
+  fi
   DB_URL="file:/data/db/smanga.db"  # SQLite 连接字符串
   VAR_NAME="DB_URL_SQLITE"
   SCHEMA_PATH="./prisma/sqlite/schema.prisma"
@@ -227,6 +265,36 @@ chown "${PUID}:${PGID}" \
     /data/image-cache
 
 cd /app/adonis || exit
+
+if [ "$MANAGED_DATABASE" = true ] && [ "$CLIENT" = "pgsql" ]; then
+    if ! DB_URL_POSTGRESQL="$DB_URL" HOME=/app s6-setuidgid smanga node --input-type=module <<'NODE'
+import pg from 'pg'
+import { setTimeout } from 'node:timers/promises'
+
+const deadline = Date.now() + 120_000
+while (true) {
+    const client = new pg.Client({
+        connectionString: process.env.DB_URL_POSTGRESQL,
+        connectionTimeoutMillis: 2_000,
+    })
+    try {
+        await client.connect()
+        await client.end()
+        break
+    } catch {
+        await client.end().catch(() => {})
+        if (Date.now() >= deadline) {
+            console.error('[init-config] Managed PostgreSQL is not ready; check the postgres service log')
+            process.exit(1)
+        }
+        await setTimeout(1000)
+    }
+}
+NODE
+    then
+        exit 1
+    fi
+fi
 
 if ! HOME=/app s6-setuidgid smanga ./node_modules/.bin/prisma generate --schema="$SCHEMA_PATH"; then
     echo "[init-config] Failed to generate Prisma Client for $CLIENT" >&2
