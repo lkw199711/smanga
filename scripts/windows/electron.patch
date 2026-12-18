@@ -23,7 +23,7 @@ diff --git a/main.js b/main.js
 +let serverProcess;
 +let stopping = false;
 +let backendError = "";
-
+ 
  const fs = require("fs");
  // import { join, resolve } from "path";
  let mainWindow;
@@ -35,23 +35,23 @@ diff --git a/main.js b/main.js
 @@ -33,14 +39,13 @@
  		},
  	});
-
+ 
 -	initServerProcess();
-
+ 
  	// 创建 Express 应用程序
  	const appEx = express();
-
+ 
  	// 反代后端项目
  	appEx.use("/api", createProxyMiddleware({
 -		target: 'http://localhost:9798', // 后端服务地址
 +		target: 'http://127.0.0.1:9798/api', // 保留转发到后端的 /api 前缀
  		changeOrigin: true,
  	}));
-
+ 
 @@ -67,125 +72,104 @@
  	});
  };
-
+ 
 -app.whenReady().then(() => {
 -	ipcMain.handle("ping", () => "pong");
 -	createWindow();
@@ -61,7 +61,7 @@ diff --git a/main.js b/main.js
 +		return;
 +	}
 +	app.on("second-instance", () => mainWindow?.focus());
-
+ 
 -	const redisPath = 'redis/redis-server.exe';
 +	if (app.isPackaged) {
 +		process.chdir(installDir);
@@ -82,7 +82,7 @@ diff --git a/main.js b/main.js
  	redisProcess.stdout.on('data', (data) => console.log(`Redis输出: ${data}`));
  	redisProcess.stderr.on('data', (data) => console.error(`Redis错误: ${data}`));
 +	redisProcess.on("error", (error) => console.error(error));
-
+ 
 +	initServerProcess();
 +	await waitForBackend();
 +	createWindow();
@@ -96,7 +96,7 @@ diff --git a/main.js b/main.js
 +	dialog.showErrorBox("Smanga 启动失败", error.stderr?.trim() || error.message);
 +	app.quit();
  });
-
+ 
  app.on("window-all-closed", () => {
 -	if (redisProcess) redisProcess.kill();
 -	if (process.platform !== "darwin") {
@@ -107,7 +107,7 @@ diff --git a/main.js b/main.js
 -	}
 +	if (process.platform !== "darwin") app.quit();
  });
-
+ 
 +app.on("before-quit", () => {
 +	stopping = true;
 +	redisProcess?.kill();
@@ -123,7 +123,7 @@ diff --git a/main.js b/main.js
 +	serverProcess = app.isPackaged
 +		? spawn(nodePath, [serverPath], { cwd: installDir, env, windowsHide: true })
 +		: utilityProcess.fork(serverPath, [], { env, stdio: "pipe" });
-
+ 
 -	serverProcess = utilityProcess.fork(serverPath, [], {
 -		stdio: "pipe",
 +	serverProcess.stdout?.on("data", (data) => write_log(data));
@@ -207,7 +207,7 @@ diff --git a/main.js b/main.js
 +		}
 +	});
  }
-
+ 
 -function runNpxCommand(command) {
 -	try {
 -		// 执行 npx 命令，并捕获输出
@@ -234,14 +234,14 @@ diff --git a/main.js b/main.js
 -	serverProcess?.kill();
 +	throw new Error(backendError || "无法连接本地 Smanga 服务。");
  }
-
-
+ 
+ 
  function write_log(logMessage, type = 'log') {
  	// 拼接日志文件路径
 -	const logFile = path.join(__dirname, 'data', 'logs', 'smanga.log.txt')
 -	const errFile = path.join(__dirname, 'data', 'logs', 'smanga.err.txt')
 +	const logFile = path.join(installDir, 'data', 'logs', 'smanga.log.txt')
 +	const errFile = path.join(installDir, 'data', 'logs', 'smanga.err.txt')
-
+ 
  	// 将日志内容同步写入文件，使用 '\n' 换行符
  	try {
