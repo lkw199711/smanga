@@ -125,6 +125,8 @@ jobs:
           $database = Join-Path $target 'data/db/smanga.db'
           $databaseHash = (Get-FileHash -LiteralPath $database).Hash
           $existingConfig = Join-Path $target 'data/config/smanga.json'
+          $serverKey = (Get-Content -LiteralPath $existingConfig -Raw | ConvertFrom-Json).serverKey
+          if ([string]::IsNullOrWhiteSpace($serverKey)) { throw 'The bundled backend must initialize the server key used for login' }
           Set-Content -LiteralPath $existingConfig -Value 'existing config'
           Set-Content -LiteralPath "$target/.env" -Value 'existing environment'
           Install-Smanga
