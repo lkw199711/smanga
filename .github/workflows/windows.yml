@@ -1,135 +1,166 @@
 name: Build Smanga Windows
 
 on:
-    workflow_dispatch:
+  workflow_dispatch:
 
 jobs:
   build:
     name: Build Smanga Windows
-    runs-on: windows-latest
-    steps:
-      - 
-        name: Checkout
-        uses: actions/checkout@v4
-
-      -
-        name: Setup node
-        uses: actions/setup-node@v4
-        with:
-            node-version: '20'
-            cache: 'npm'
-
-      -
-        name: Build adonis
-        run: |
-            git clone -b main https://github.com/lkw199711/smanga-adonis.git smanga-adonis-build
-            Set-Location -Path smanga-adonis-build/
-            Copy-Item -Path .env.example-win -Destination .env -Force
-            
-            npm install
-
-            npx prisma generate --schema=./prisma/sqlite/schema.prisma
-            npx prisma migrate deploy --schema=./prisma/sqlite/schema.prisma
-            
-            npm run build
-
-            Set-Location -Path build/
-            Copy-Item -Path ../prisma/ -Destination ./ -Recurse
-            Copy-Item -Path ../data-example/ -Destination ./data -Recurse
-            Copy-Item -Path ../node_modules/ -Destination ./ -Recurse
-            Copy-Item -Path ../.env.example-win -Destination .env -Force
-            npm ci
-
-      -
-        name: Build webui
-        run: |
-            git clone -b electron https://github.com/lkw199711/smanga.git smanga-webui-build
-            Set-Location -Path smanga-webui-build/
-            npm install
-            npm run build-docker
-
-      -
-        name: Build exe
-        run: |
-            git clone -b main https://github.com/lkw199711/smanga-electron.git windows
-            Set-Location -Path windows/
-
-            Copy-Item -Path ../smanga-adonis-build/build -Destination ./smanga-adonis-build/ -Recurse
-            Get-ChildItem smanga-adonis-build/ -Force
-
-            Copy-Item -Path ../smanga-webui-build/dist/docker -Destination ./smanga-webui-build/ -Recurse
-            Get-ChildItem smanga-webui-build/ -Force
-
-            Copy-Item -Path smanga-adonis-build/prisma/ -Destination ./ -Recurse
-            Copy-Item -Path smanga-adonis-build/data/ -Destination ./ -Recurse
-            Copy-Item -Path smanga-adonis-build/node_modules/ -Destination ./ -Recurse
-            Copy-Item -Path ../smanga-adonis-build/.env.example-win -Destination .env -Force
-
-            Set-Location -Path smanga-adonis-build/
-            npx prisma generate --schema=./prisma/sqlite/schema.prisma
-            npx prisma migrate deploy --schema=./prisma/sqlite/schema.prisma
-            Set-Location -Path ..
-
-            Get-ChildItem -Force
-
-            npm install
-            npm run make
-
-            Invoke-WebRequest -Uri "https://github.com/tporadowski/redis/releases/download/v5.0.14.1/Redis-x64-5.0.14.1.zip" -OutFile ".\Redis.zip"
-
-            Copy-Item -Path .\smanga-adonis-build\node_modules\* -Destination .\out\smanga-electron-win32-x64\resources\app.asar.unpacked\smanga-adonis-build\node_modules -Recurse -Force
-            Copy-Item -Path .\smanga-adonis-build\data -Destination .\out\smanga-electron-win32-x64\ -Recurse -Force
-            Copy-Item -Path .\smanga-adonis-build\prisma -Destination .\out\smanga-electron-win32-x64\ -Recurse -Force
-            Copy-Item -Path ..\smanga-adonis-build\.env.example-win -Destination .\out\smanga-electron-win32-x64\.env -Force
-            Expand-Archive -Path ".\Redis.zip" -DestinationPath ".\out\smanga-electron-win32-x64\redis"
-            Get-ChildItem .\out\smanga-electron-win32-x64 -Force
-            Compress-Archive -Path .\out\smanga-electron-win32-x64 -DestinationPath .\smanga-electron-win32-x64.zip
+    runs-on: windows-2025
+    defaults:
+      run:
         shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
 
-      - 
-        name: Upload Windows File
-        uses: actions/upload-artifact@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build backend
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git clone --depth=1 -b main https://github.com/lkw199711/smanga-adonis.git smanga-adonis-build
+          Set-Location smanga-adonis-build
+          npm ci
+          npm run build
+
+      - name: Test SQLite migrations
+        run: node --test scripts/windows/migrate-sqlite.test.cjs
+        env:
+          SMANGA_MIGRATIONS_DIR: smanga-adonis-build/prisma/sqlite/migrations
+
+      - name: Build web UI
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          npm ci
+          npm run build-docker
+
+      - name: Package desktop application
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          git clone --depth=1 -b main https://github.com/lkw199711/smanga-electron.git windows
+          git -C windows apply --ignore-space-change ../scripts/windows/electron.patch
+
+          New-Item -ItemType Directory -Path windows/smanga-webui-build -Force | Out-Null
+          Copy-Item dist/docker/* windows/smanga-webui-build -Recurse -Force
+          Set-Location windows
+          npm install
+          npm run package -- --platform=win32 --arch=x64
+          Set-Location ..
+
+          $backend = Join-Path $PWD 'smanga-adonis-build'
+          $package = Join-Path $PWD 'windows/out/smanga-electron-win32-x64'
+          $resources = Join-Path $package 'resources'
+          $node = (Get-Command node.exe).Source
+
+          Copy-Item "$backend/build" "$resources/smanga-adonis-build" -Recurse
+          Copy-Item "$backend/node_modules" "$resources/smanga-adonis-build/node_modules" -Recurse
+          Copy-Item "$backend/data-example" "$package/data" -Recurse
+          Copy-Item "$backend/prisma" "$package/prisma" -Recurse
+          Copy-Item "$backend/.env.example-win" "$package/.env"
+          Copy-Item $node "$resources/node.exe"
+          Copy-Item (Join-Path (Split-Path $node) 'LICENSE') "$resources/node-LICENSE"
+          Copy-Item scripts/windows/migrate-sqlite.cjs $resources
+
+          $redisZip = Join-Path $env:RUNNER_TEMP 'smanga-redis.zip'
+          Invoke-WebRequest -Uri 'https://github.com/tporadowski/redis/releases/download/v5.0.14.1/Redis-x64-5.0.14.1.zip' -OutFile $redisZip
+          Expand-Archive -Path $redisZip -DestinationPath "$package/redis"
+          Compress-Archive -Path $package -DestinationPath windows/smanga-electron-win32-x64.zip
+
+      - name: Build setup executable
+        id: setup
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $output = Join-Path $PWD 'windows'
+          $package = Join-Path $output 'out/smanga-electron-win32-x64'
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $compiler "/DAppVersion=$version" "/DPackageDir=$package" "/DOutputDir=$output" scripts/windows/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to build Smanga Setup' }
+          "path=$output\Smanga-Setup-$version-x64.exe" >> $env:GITHUB_OUTPUT
+
+      - name: Verify fresh installation and upgrade
+        env:
+          SMANGA_SETUP: ${{ steps.setup.outputs.path }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $target = Join-Path $env:RUNNER_TEMP 'Smanga Setup Test'
+          $flags = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $target + '"')
+          function Install-Smanga {
+            $setup = Start-Process -FilePath $env:SMANGA_SETUP -ArgumentList $flags -WindowStyle Hidden -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "Smanga Setup failed with exit code $($setup.ExitCode)" }
+          }
+          Install-Smanga
+          if (-not (Test-Path -LiteralPath "$target/smanga-electron.exe")) { throw 'Smanga executable is missing' }
+          Push-Location $target
+          try {
+            & ./resources/node.exe ./resources/migrate-sqlite.cjs
+          } finally {
+            Pop-Location
+          }
+          $backend = Start-Process -FilePath "$target/resources/node.exe" `
+            -ArgumentList 'resources/smanga-adonis-build/bin/server.js' -WorkingDirectory $target `
+            -Environment @{ ENV_PATH = $target; HOST = '127.0.0.1'; PORT = '9798'; SMANGA_WINDOWS_SQLITE = '1' } `
+            -WindowStyle Hidden -PassThru
+          try {
+            $sql = $null
+            for ($attempt = 0; $attempt -lt 30 -and -not $backend.HasExited; $attempt++) {
+              try {
+                $sql = (Invoke-RestMethod 'http://127.0.0.1:9798/api/deploy/status' -TimeoutSec 1).data.sql
+                break
+              } catch {
+                Start-Sleep -Milliseconds 250
+              }
+            }
+            if (-not $sql.managed -or $sql.client -ne 'sqlite' -or $sql.deploy) {
+              throw 'The bundled backend must recognize the preconfigured SQLite database on first launch'
+            }
+          } finally {
+            if (-not $backend.HasExited) {
+              Stop-Process -InputObject $backend
+              $backend.WaitForExit()
+            }
+          }
+          $database = Join-Path $target 'data/db/smanga.db'
+          $databaseHash = (Get-FileHash -LiteralPath $database).Hash
+          $existingConfig = Join-Path $target 'data/config/smanga.json'
+          Set-Content -LiteralPath $existingConfig -Value 'existing config'
+          Set-Content -LiteralPath "$target/.env" -Value 'existing environment'
+          Install-Smanga
+          if ((Get-Content -LiteralPath $existingConfig) -ne 'existing config') { throw 'User config was overwritten' }
+          if ((Get-Content -LiteralPath "$target/.env") -ne 'existing environment') { throw 'User environment was overwritten' }
+          if ((Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) { throw 'User database was overwritten' }
+
+      - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: windows/smanga-electron-win32-x64.zip
+          if-no-files-found: error
+          path: |
+            windows/smanga-electron-win32-x64.zip
+            windows/Smanga-Setup-*-x64.exe
 
   release:
-    needs: ['build']
+    needs: build
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - 
-        name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - 
-        name: Set Version
-        id: set-version
-        run: |
-          SMANGA_VERSION=$(jq -r '.version' package.json)
-          echo "version=${SMANGA_VERSION}" >> $GITHUB_OUTPUT
+      - name: Set version
+        id: version
+        run: echo "tag=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
 
-      - 
-        name: Download Artifact
-        uses: actions/download-artifact@v4
-
-      - 
-        name: Delete Release
-        uses: dev-drprasad/delete-tag-and-release@v1.1
+      - uses: actions/download-artifact@v4
         with:
-          tag_name: ${{ steps.set-version.outputs.version }}
-          delete_release: true
-          github_token: ${{ secrets.GITHUB_TOKEN }}
+          name: windows
+          path: windows
 
-      - 
-        name: Generate Release
-        uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.set-version.outputs.version }}
-          name: ${{ steps.set-version.outputs.version }}
-          draft: false
-          prerelease: false
-          make_latest: true
+          tag_name: ${{ steps.version.outputs.tag }}
+          fail_on_unmatched_files: true
           files: |
             windows/smanga-electron-win32-x64.zip
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            windows/Smanga-Setup-*-x64.exe

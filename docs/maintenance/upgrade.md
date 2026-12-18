@@ -20,4 +20,8 @@ docker compose logs --tail=100
 
 ## Windows
 
-退出 Smanga，备份旧安装目录的 `data` 文件夹。解压新版本，将备份复制到新安装目录的对应位置，再启动并验证已有媒体库。
+1. 退出 Smanga，从 [发布页](https://github.com/lkw199711/smanga/releases) 下载新版 `Smanga-Setup-版本号-x64.exe` 并运行。
+2. 首次从 ZIP 版升级时，选择原先包含 `smanga-electron.exe` 和 `data` 文件夹的目录。以后安装程序会使用上次的安装位置。
+3. 安装完成后打开 Smanga。已有 SQLite 数据库会先备份到安装目录的 `data/backups/sqlite`，再自动升级。登录后验证已有媒体库和阅读记录。
+
+安装程序会保留已有的 `data` 和 `.env`。继续使用便携 ZIP 版时，可以退出 Smanga 后备份 `data`，将新版 ZIP 解压到新位置，再复制备份和已有的 `.env`。

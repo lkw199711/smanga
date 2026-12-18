@@ -1,8 +1,8 @@
 # Windows 安装
 
-1. 打开 [Smanga Releases](https://github.com/lkw199711/smanga/releases)，下载对应版本的 Windows ZIP。
-2. 将整个目录解压到准备长期保存的位置，再启动 Smanga。请等待首次初始化完成。
-3. 按 [首次登录](./index.md#首次登录) 登录，然后 [添加媒体库](../storage/media-library.md)。
+1. 打开 [Smanga Releases](https://github.com/lkw199711/smanga/releases)，下载 `Smanga-Setup-版本号-x64.exe`。
+2. 双击安装程序，安装后从开始菜单打开 Smanga。首次启动会初始化本地 SQLite。
+3. 创建管理员并登录，然后 [添加媒体库](../storage/media-library.md)。
 
 ## 填写漫画目录
 
@@ -10,4 +10,4 @@
 
 ## 更新 Windows 版
 
-先退出应用并备份旧安装位置的 `data` 目录，再按 [备份与升级](../maintenance/upgrade.md#windows) 把数据迁入新版本。
+从 ZIP 版升级时，在安装向导中选择原来的 Smanga 目录。以后运行新版安装程序即可。详见 [备份与升级](../maintenance/upgrade.md#windows)。
