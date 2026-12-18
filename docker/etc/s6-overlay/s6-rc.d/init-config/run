@@ -187,6 +187,18 @@ if [ "$DB_TYPE" = "sqlite" ]; then
     mkdir -p "$(dirname "$DB_FILE")"
 fi
 
+# Move only the bundled database's old hostname to its unique shared-network name.
+if [ "$MANAGED_DATABASE" = true ] && [ "$DB_HOST" = "smanga-fnos-postgres" ] &&
+    jq -e '.sql.managed == true and .sql.client == "pgsql" and .sql.host == "postgres"' "$CONFIG_FILE" >/dev/null; then
+    updated_config=$(mktemp "$CONFIG_FILE.XXXXXX") || exit 1
+    if ! jq --arg host "$DB_HOST" '.sql.host = $host' "$CONFIG_FILE" > "$updated_config" ||
+        ! mv -f "$updated_config" "$CONFIG_FILE"; then
+        rm -f "$updated_config"
+        echo "[init-config] Could not update the managed PostgreSQL hostname" >&2
+        exit 1
+    fi
+fi
+
 # 使用 jq 获取 sql 部分的变量
 CLIENT=$(jq -r '.sql.client' "$CONFIG_FILE")
 HOST=$(jq -r '.sql.host' "$CONFIG_FILE")
