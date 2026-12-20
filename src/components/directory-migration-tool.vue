@@ -1,14 +1,5 @@
 <template>
   <div class="dmt-root">
-    <header class="dmt-head">
-      <div>
-        <p class="dmt-eyebrow">系统工具</p>
-        <h1>漫画迁移</h1>
-        <p>把源目录中尚不存在的文件复制到目标目录，适合将漫画增量同步到已挂载的网盘。</p>
-      </div>
-      <button class="dmt-link" @click="router.push(taskRoute)">查看任务队列</button>
-    </header>
-
     <section class="dmt-card">
       <div class="dmt-note">
         这里填写的是 Smanga 服务端或 Docker 容器内可见的目录，不是当前浏览器所在电脑的目录。
@@ -128,12 +119,10 @@
 
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import systemToolsApi, { type DirectoryMigrationCheck, type RecentDirectoryMigration } from '@/api/system-tools'
 import storageRootApi from '@/api/storage-root'
 import type { StorageRoot } from '@/type/storage-root'
 
-const router = useRouter()
 const storageRoots = ref<StorageRoot[]>([])
 const recentPaths = ref<RecentDirectoryMigration[]>([])
 const recentLoading = ref(false)
@@ -147,7 +136,6 @@ const formError = ref('')
 const checkResult = ref<DirectoryMigrationCheck | null>(null)
 const targetResult = ref<{ ok: boolean; message: string } | null>(null)
 const form = reactive({ sourcePath: '', targetPath: '', mirrorDelete: false, deleteSource: false })
-const taskRoute = { name: 't-manage-jobs' }
 
 watch(() => form.targetPath, () => { targetResult.value = null })
 
@@ -281,10 +269,6 @@ onMounted(async () => {
 
 <style scoped>
 .dmt-root { max-width: 92rem; color: #1f2937; }
-.dmt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem; margin-bottom: 1.8rem; }
-.dmt-eyebrow { margin: 0 0 .35rem !important; color: #2563eb !important; font-size: 1.1rem !important; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-.dmt-head h1 { margin: 0 0 .55rem; font-size: 2.2rem; }
-.dmt-head p { margin: 0; color: #6b7280; font-size: 1.25rem; line-height: 1.6; }
 .dmt-link { flex: 0 0 auto; padding: .75rem 1.2rem; border: 1px solid #dbeafe; border-radius: .8rem; background: #eff6ff; color: #2563eb; cursor: pointer; font: inherit; }
 .dmt-card { padding: 2rem; border: 1px solid #e5e7eb; border-radius: 1.3rem; background: white; box-shadow: 0 1px 4px rgba(15,23,42,.05); }
 .dmt-note { margin-bottom: 1.8rem; padding: 1rem 1.2rem; border: 1px solid #bfdbfe; border-radius: .8rem; background: #eff6ff; color: #1e40af; font-size: 1.15rem; line-height: 1.55; }
@@ -320,7 +304,6 @@ onMounted(async () => {
 .dmt-btn-secondary { border: 1px solid #d1d5db; background: white; color: #374151; }
 .dmt-btn-primary { border: 1px solid #2563eb; background: #2563eb; color: white; }
 @media (max-width: 720px) {
-  .dmt-head { flex-direction: column; }
   .dmt-card { padding: 1.3rem; }
   .dmt-path-row,.dmt-check-grid { grid-template-columns: 1fr; }
   .dmt-actions { flex-direction: column-reverse; }

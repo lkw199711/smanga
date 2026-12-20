@@ -13,11 +13,23 @@ jobs:
         uses: actions/checkout@master
 
       - 
-        name: Set Version
-        id: set-version
+        name: Resolve build inputs
+        id: build-inputs
+        shell: bash
         run: |
-          SMANGA_VERSION=$(jq -r '.version' package.json)
-          echo "version=${SMANGA_VERSION}" >> $GITHUB_OUTPUT
+          version=$(jq -r '.version' package.json)
+          frontend_sha=$(git rev-parse --verify HEAD)
+          backend_head=$(git ls-remote --exit-code https://github.com/lkw199711/smanga-adonis.git HEAD)
+          read -r backend_sha _ <<< "$backend_head"
+          if [[ ! $backend_sha =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Could not resolve the backend HEAD commit" >&2
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "frontend_sha=$frontend_sha"
+            echo "backend_sha=$backend_sha"
+          } >> "$GITHUB_OUTPUT"
 
       - 
         name: Docker meta
@@ -28,8 +40,11 @@ jobs:
             ${{ secrets.DOCKER_USERNAME }}/smanga-nodejs
             registry.cn-hangzhou.aliyuncs.com/${{ secrets.ALIYUN_NAMESPACE }}/smanga-nodejs
           tags: |
-            type=raw,value=${{ steps.set-version.outputs.version }}
+            type=raw,value=${{ steps.build-inputs.outputs.version }}
             type=raw,value=latest
+          labels: |
+            io.smanga.builder.frontend=${{ steps.build-inputs.outputs.frontend_sha }}
+            io.smanga.builder.backend=${{ steps.build-inputs.outputs.backend_sha }}
 
       -
         name: Setup node
@@ -73,6 +88,8 @@ jobs:
         with:
           context: .
           file: Dockerfile
+          build-args: |
+            SMANGA_BACKEND_SHA=${{ steps.build-inputs.outputs.backend_sha }}
           platforms: |
             linux/amd64
             linux/arm64/v8

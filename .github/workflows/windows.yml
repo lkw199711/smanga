@@ -12,127 +12,33 @@ jobs:
         shell: pwsh
     steps:
       - uses: actions/checkout@v4
+        with:
+          path: smanga
+
+      - uses: actions/checkout@v4
+        with:
+          repository: lkw199711/smanga-builder
+          ref: main
+          path: builder
+          persist-credentials: false
 
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
+          cache-dependency-path: smanga/package-lock.json
 
-      - name: Build backend
+      - name: Build Windows installer and portable archive
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          git clone --depth=1 -b main https://github.com/lkw199711/smanga-adonis.git smanga-adonis-build
-          Set-Location smanga-adonis-build
-          npm ci
-          npm run build
-
-      - name: Test SQLite migrations
-        run: node --test scripts/windows/migrate-sqlite.test.cjs
-        env:
-          SMANGA_MIGRATIONS_DIR: smanga-adonis-build/prisma/sqlite/migrations
-
-      - name: Build web UI
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          npm ci
-          npm run build-docker
-
-      - name: Package desktop application
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          git clone --depth=1 -b main https://github.com/lkw199711/smanga-electron.git windows
-          git -C windows apply --ignore-space-change ../scripts/windows/electron.patch
-
-          New-Item -ItemType Directory -Path windows/smanga-webui-build -Force | Out-Null
-          Copy-Item dist/docker/* windows/smanga-webui-build -Recurse -Force
-          Set-Location windows
-          npm install
-          npm run package -- --platform=win32 --arch=x64
-          Set-Location ..
-
-          $backend = Join-Path $PWD 'smanga-adonis-build'
-          $package = Join-Path $PWD 'windows/out/smanga-electron-win32-x64'
-          $resources = Join-Path $package 'resources'
-          $node = (Get-Command node.exe).Source
-
-          Copy-Item "$backend/build" "$resources/smanga-adonis-build" -Recurse
-          Copy-Item "$backend/node_modules" "$resources/smanga-adonis-build/node_modules" -Recurse
-          Copy-Item "$backend/data-example" "$package/data" -Recurse
-          Copy-Item "$backend/prisma" "$package/prisma" -Recurse
-          Copy-Item "$backend/.env.example-win" "$package/.env"
-          Copy-Item $node "$resources/node.exe"
-          Copy-Item (Join-Path (Split-Path $node) 'LICENSE') "$resources/node-LICENSE"
-          Copy-Item scripts/windows/migrate-sqlite.cjs $resources
-
-          $redisZip = Join-Path $env:RUNNER_TEMP 'smanga-redis.zip'
-          Invoke-WebRequest -Uri 'https://github.com/tporadowski/redis/releases/download/v5.0.14.1/Redis-x64-5.0.14.1.zip' -OutFile $redisZip
-          Expand-Archive -Path $redisZip -DestinationPath "$package/redis"
-          Compress-Archive -Path $package -DestinationPath windows/smanga-electron-win32-x64.zip
-
-      - name: Build setup executable
-        id: setup
-        run: |
-          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $output = Join-Path $PWD 'windows'
-          $package = Join-Path $output 'out/smanga-electron-win32-x64'
-          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          & $compiler "/DAppVersion=$version" "/DPackageDir=$package" "/DOutputDir=$output" scripts/windows/setup.iss
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to build Smanga Setup' }
-          "path=$output\Smanga-Setup-$version-x64.exe" >> $env:GITHUB_OUTPUT
+          $output = Join-Path $env:GITHUB_WORKSPACE 'windows'
+          ./builder/windows/build.ps1 -FrontendPath ./smanga -OutputPath $output
 
       - name: Verify fresh installation and upgrade
-        env:
-          SMANGA_SETUP: ${{ steps.setup.outputs.path }}
         run: |
-          $PSNativeCommandUseErrorActionPreference = $true
+          $version = (Get-Content -LiteralPath smanga/package.json -Raw | ConvertFrom-Json).version
+          $installer = Join-Path $env:GITHUB_WORKSPACE "windows/Smanga-Setup-$version-x64.exe"
           $target = Join-Path $env:RUNNER_TEMP 'Smanga Setup Test'
-          $flags = '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $target + '"')
-          function Install-Smanga {
-            $setup = Start-Process -FilePath $env:SMANGA_SETUP -ArgumentList $flags -WindowStyle Hidden -Wait -PassThru
-            if ($setup.ExitCode -ne 0) { throw "Smanga Setup failed with exit code $($setup.ExitCode)" }
-          }
-          Install-Smanga
-          if (-not (Test-Path -LiteralPath "$target/smanga-electron.exe")) { throw 'Smanga executable is missing' }
-          Push-Location $target
-          try {
-            & ./resources/node.exe ./resources/migrate-sqlite.cjs
-          } finally {
-            Pop-Location
-          }
-          $backend = Start-Process -FilePath "$target/resources/node.exe" `
-            -ArgumentList 'resources/smanga-adonis-build/bin/server.js' -WorkingDirectory $target `
-            -Environment @{ ENV_PATH = $target; HOST = '127.0.0.1'; PORT = '9798'; SMANGA_WINDOWS_SQLITE = '1' } `
-            -WindowStyle Hidden -PassThru
-          try {
-            $sql = $null
-            for ($attempt = 0; $attempt -lt 30 -and -not $backend.HasExited; $attempt++) {
-              try {
-                $sql = (Invoke-RestMethod 'http://127.0.0.1:9798/api/deploy/status' -TimeoutSec 1).data.sql
-                break
-              } catch {
-                Start-Sleep -Milliseconds 250
-              }
-            }
-            if (-not $sql.managed -or $sql.client -ne 'sqlite' -or $sql.deploy) {
-              throw 'The bundled backend must recognize the preconfigured SQLite database on first launch'
-            }
-          } finally {
-            if (-not $backend.HasExited) {
-              Stop-Process -InputObject $backend
-              $backend.WaitForExit()
-            }
-          }
-          $database = Join-Path $target 'data/db/smanga.db'
-          $databaseHash = (Get-FileHash -LiteralPath $database).Hash
-          $existingConfig = Join-Path $target 'data/config/smanga.json'
-          $serverKey = (Get-Content -LiteralPath $existingConfig -Raw | ConvertFrom-Json).serverKey
-          if ([string]::IsNullOrWhiteSpace($serverKey)) { throw 'The bundled backend must initialize the server key used for login' }
-          Set-Content -LiteralPath $existingConfig -Value 'existing config'
-          Set-Content -LiteralPath "$target/.env" -Value 'existing environment'
-          Install-Smanga
-          if ((Get-Content -LiteralPath $existingConfig) -ne 'existing config') { throw 'User config was overwritten' }
-          if ((Get-Content -LiteralPath "$target/.env") -ne 'existing environment') { throw 'User environment was overwritten' }
-          if ((Get-FileHash -LiteralPath $database).Hash -ne $databaseHash) { throw 'User database was overwritten' }
+          ./builder/windows/verify-installer.ps1 -InstallerPath $installer -TargetPath $target
 
       - uses: actions/upload-artifact@v4
         with:

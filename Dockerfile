@@ -6,6 +6,12 @@ FROM base AS prepare
 
 RUN apk add git python3
 RUN git clone https://github.com/lkw199711/smanga-adonis.git /smanga-adonis
+ARG SMANGA_BACKEND_SHA
+RUN if [ -n "$SMANGA_BACKEND_SHA" ]; then \
+        git -C /smanga-adonis fetch --depth=1 --no-tags origin "$SMANGA_BACKEND_SHA" && \
+        git -C /smanga-adonis checkout --detach FETCH_HEAD && \
+        test "$(git -C /smanga-adonis rev-parse HEAD)" = "$SMANGA_BACKEND_SHA"; \
+    fi
 RUN rm -rf \
         /smanga-adonis/.git
 

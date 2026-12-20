@@ -56,6 +56,7 @@ declare module 'vue' {
     Seat: typeof import('./components/seat.vue')['default']
     StorageAvailabilityNotice: typeof import('./components/storage-availability-notice.vue')['default']
     StorageRootManager: typeof import('./components/storage-root-manager.vue')['default']
+    ToptoonImportTool: typeof import('./components/toptoon-import-tool.vue')['default']
   }
   export interface GlobalDirectives {
     vLoading: typeof import('element-plus/es')['ElLoadingDirective']
