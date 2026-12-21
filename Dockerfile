@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM node:22-alpine3.22 AS base
 
 RUN apk add --no-cache openssl
@@ -37,7 +38,6 @@ ENV S6_SERVICES_GRACETIME=30000 \
 COPY --from=builder /smanga-adonis/build /app/adonis
 COPY --from=builder /smanga-adonis/prisma /app/adonis/prisma
 COPY --from=builder /smanga-adonis/data-example/config/smanga.json /app/adonis/smanga.json
-COPY --from=builder /smanga-adonis/data-example/file /app/adonis/file
 COPY ./dist/docker /app/smanga-website
 
 RUN apk add --no-cache \
@@ -56,6 +56,11 @@ RUN addgroup -S smanga -g 918 && \
     adduser -S smanga -G smanga -h /app -u 918 -s /bin/bash
 
 COPY --chmod=755 ./docker /
+
+ARG SMANGA_APK_URL=https://github.com/lkw199711/smanga-apk/releases/download/v1.0.1/smanga.apk
+ARG SMANGA_APK_DIGEST=sha256:d34f5f3955b3620dfe439a379f03387042c99971efdf957a75b7ed0d0b08998c
+ADD --checksum=${SMANGA_APK_DIGEST} --chmod=0644 ${SMANGA_APK_URL} /app/adonis/file/smanga.apk
+LABEL io.smanga.apk.digest=${SMANGA_APK_DIGEST}
 
 ENTRYPOINT [ "/init" ]
 

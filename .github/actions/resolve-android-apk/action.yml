@@ -1,0 +1,15 @@
+name: Resolve Smanga Android APK
+description: Get the download URL and SHA-256 digest of the latest stable APK release
+outputs:
+  url:
+    description: Versioned APK download URL
+    value: ${{ steps.release.outputs.url }}
+  digest:
+    description: SHA-256 digest of the APK
+    value: ${{ steps.release.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/resolve.mjs"

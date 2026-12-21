@@ -59,6 +59,10 @@ jobs:
           npm install
           npm run build-docker
 
+      - name: Resolve Android APK
+        id: android-apk
+        uses: ./.github/actions/resolve-android-apk
+
       - 
         name: Set Up QEMU
         uses: docker/setup-qemu-action@v3
@@ -90,6 +94,8 @@ jobs:
           file: Dockerfile
           build-args: |
             SMANGA_BACKEND_SHA=${{ steps.build-inputs.outputs.backend_sha }}
+            SMANGA_APK_URL=${{ steps.android-apk.outputs.url }}
+            SMANGA_APK_DIGEST=${{ steps.android-apk.outputs.digest }}
           platforms: |
             linux/amd64
             linux/arm64/v8

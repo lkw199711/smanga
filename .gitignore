@@ -14,8 +14,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+/.cahce/
 
 # Editor directories and files
+/.vs/
 .idea
 .vscode
 .joycode

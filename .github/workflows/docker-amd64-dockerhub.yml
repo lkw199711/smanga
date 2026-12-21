@@ -27,14 +27,21 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build-docker
 
+      - name: Resolve Android APK
+        id: android-apk
+        uses: ./.github/actions/resolve-android-apk
+
       - name: Build AMD64 image
         env:
           DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
+          SMANGA_APK_URL: ${{ steps.android-apk.outputs.url }}
+          SMANGA_APK_DIGEST: ${{ steps.android-apk.outputs.digest }}
         run: |
           : "${DOCKER_USERNAME:?Set the DOCKER_USERNAME secret}"
           version=$(node -p "require('./package.json').version")
           image="docker.io/$DOCKER_USERNAME/smanga-nodejs:$version-amd64"
-          docker build --platform linux/amd64 --tag "$image" .
+          docker build --platform linux/amd64 --tag "$image" \
+            --build-arg SMANGA_APK_URL --build-arg SMANGA_APK_DIGEST .
           echo "IMAGE=$image" >> "$GITHUB_ENV"
 
       - name: Login to Docker Hub

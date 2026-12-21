@@ -30,14 +30,21 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build-docker
 
+      - name: Resolve Android APK
+        id: android-apk
+        uses: ./.github/actions/resolve-android-apk
+
       - name: Build AMD64 image
         env:
           ALIYUN_NAMESPACE: ${{ secrets.ALIYUN_NAMESPACE }}
+          SMANGA_APK_URL: ${{ steps.android-apk.outputs.url }}
+          SMANGA_APK_DIGEST: ${{ steps.android-apk.outputs.digest }}
         run: |
           : "${ALIYUN_NAMESPACE:?Set the ALIYUN_NAMESPACE secret}"
           version=$(node -p "require('./package.json').version")
           image="$ALIYUN_REGISTRY/$ALIYUN_NAMESPACE/smanga-nodejs:$version-amd64"
-          docker build --platform linux/amd64 --tag "$image" .
+          docker build --platform linux/amd64 --tag "$image" \
+            --build-arg SMANGA_APK_URL --build-arg SMANGA_APK_DIGEST .
           echo "IMAGE=$image" >> "$GITHUB_ENV"
 
       - name: Login to Aliyun Container Registry

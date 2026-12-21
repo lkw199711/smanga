@@ -104,6 +104,8 @@ npm run dev
 
 按终端显示的地址打开前端，默认端口为 `8001`。
 
+GitHub Actions 完整构建会从最新的正式 Android Release 读取 `smanga.apk`，校验 SHA-256 后将它内置到镜像。发布新版 APK 时，请将安装包命名为 `smanga.apk` 并上传到正式 Release。手动 Docker 构建默认使用 Dockerfile 中固定的版本，可用 `SMANGA_APK_URL` 和 `SMANGA_APK_DIGEST` 两个构建参数指定其他安装包。 [Android Releases](https://github.com/lkw199711/smanga-apk/releases)
+
 Smanga 菜单中的 **在线文档** 会打开文档站。文档站源码位于 [docs/](./docs/)。使用 Node.js 24 和 pnpm，在仓库根目录运行以下命令预览文档。
 
 ```bash
