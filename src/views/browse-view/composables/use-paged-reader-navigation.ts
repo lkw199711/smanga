@@ -258,7 +258,9 @@ export function usePagedReaderNavigation(options: PagedReaderNavigationOptions) 
 		if (gestureTransitioning) return
 		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return
 		if (isEditableTarget(event.target)) return
-		if (document.querySelector('.smanga-backable, .el-overlay')) return
+		const hasVisibleModal = Array.from(document.querySelectorAll('.smanga-backable, .el-overlay'))
+			.some(element => element.getClientRects().length > 0)
+		if (hasVisibleModal) return
 
 		if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
 			event.preventDefault()
